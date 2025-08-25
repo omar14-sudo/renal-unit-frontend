@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>تقرير ساعات تشغيل الماكينات</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="vendor/flatpickr.min.css">
+    <script src="vendor/flatpickr.js"></script>
+    <script src="vendor/ar.js"></script>
+    <script src="vendor/feather.min.js"></script>
+    <script src="vendor/chart.js"></script>
+    <style>
+        .page-container { max-width: 1200px; margin: 25px auto; padding: 25px; background: var(--card-bg); border-radius: var(--border-radius); box-shadow: var(--shadow); }
+        .controls-container { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 15px; padding: 20px; border-bottom: 1px solid var(--border-color); margin-bottom: 25px; }
+        .filter-group { display: flex; align-items: center; gap: 10px; }
+        .filter-group label { font-weight: 500; }
+        .filter-group select, .flatpickr-input { padding: 8px 12px; border: 1px solid var(--border-color); border-radius: 8px; }
+        .report-output { display: none; }
+        .report-header { text-align: center; margin-bottom: 25px; }
+        
+        /* --- التعديلات الجديدة للرسم البياني --- */
+        .chart-wrapper {
+            position: relative;
+            height: 400px; /* ارتفاع ثابت للحاوية */
+            width: 100%;
+            overflow-x: auto; /* إضافة شريط تمرير أفقي */
+            border: 1px solid var(--border-color);
+            padding: 5px;
+            background-color: #f8f9fa;
+            margin-bottom: 30px;
+        }
+        .chart-container {
+            position: relative;
+            height: 100%;
+        }
+        /* ------------------------------------ */
+
+        .report-table { width: 100%; border-collapse: collapse; }
+        .report-table th, .report-table td { padding: 12px; border: 1px solid #ddd; text-align: right; }
+        .report-table th { background-color: #f2f2f2; }
+        .print-btn { display: none; }
+        @media print {
+            body * { visibility: hidden; }
+            .report-output, .report-output * { visibility: visible; }
+            .report-output { position: absolute; left: 0; top: 0; width: 100%; }
+            .chart-wrapper { overflow: hidden; } /* إخفاء شريط التمرير عند الطباعة */
+            .no-print { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <header class="main-header no-print" id="header-placeholder"></header>
+
+    <div class="page-container">
+        <div class="controls-container no-print">
+            <h2 style="width: 100%; text-align: center; margin-bottom: 10px;">تقرير ساعات تشغيل الماكينات</h2>
+            <div class="filter-group"><label for="internal-unit-filter">الوحدة:</label><select id="internal-unit-filter"><option value="">الكل</option><option value="مستشفى طيبة">مستشفى طيبة</option><option value="وحدة الكلى القديمة">وحدة الكلى القديمة</option><option value="وحدة كلى الكيمان">وحدة كلى الكيمان</option></select></div>
+            <div class="filter-group"><label for="ward-filter">العنبر:</label><select id="ward-filter"><option value="">الكل</option><option value="عنبر السلبي">عنبر السلبي</option><option value="عنبر الإيجابي C">عنبر الإيجابي C</option><option value="عنبر الإيجابي B">عنبر الإيجابي B</option><option value="عنبر الجراي زون (تعافى C)">عنبر الجراي زون (تعافى C)</option></select></div>
+            <div class="filter-group"><label for="date-range">الفترة:</label><input type="text" id="date-range" placeholder="اختر تاريخ البداية والنهاية"></div>
+            <button id="generate-report-btn" class="btn btn-primary"><i data-feather="play"></i> إنشاء التقرير</button>
+            <button id="print-btn" class="btn btn-secondary print-btn"><i data-feather="printer"></i> طباعة</button>
+        </div>
+
+        <div id="report-output" class="report-output"></div>
+    </div>
+    
+    <footer class="main-footer no-print" id="footer-placeholder"></footer>
+
+<script>
+    let usageChart = null;
+
+    document.addEventListener('DOMContentLoaded', () => {
+        Promise.all([fetch('includes/header.html').then(r=>r.text()), fetch('includes/footer.html').then(r=>r.text())])
+            .then(([h,f]) => {
+                document.getElementById('header-placeholder').innerHTML = h;
+                document.getElementById('footer-placeholder').innerHTML = f;
+                if (window.initializeHeader) initializeHeader(); else if(typeof feather !== 'undefined') feather.replace();
+            });
+
+        const today = new Date();
+        flatpickr("#date-range", {
+            mode: "range", dateFormat: "Y-m-d", defaultDate: [new Date(today.getFullYear(), today.getMonth(), 1), today], "locale": "ar",
+        });
+
+        document.getElementById('generate-report-btn').addEventListener('click', generateReport);
+        document.getElementById('print-btn').addEventListener('click', () => window.print());
+    });
+
+    async function generateReport() {
+        // ... (نفس كود جلب البيانات من generateReport)
+        const dateRange = document.getElementById('date-range')._flatpickr.selectedDates;
+        if (dateRange.length < 2) { alert('الرجاء اختيار فترة زمنية كاملة.'); return; }
+        const startDate = dateRange[0].toISOString().split('T')[0];
+        const endDate = dateRange[1].toISOString().split('T')[0];
+        const ward = document.getElementById('ward-filter').value;
+        const internal_unit = document.getElementById('internal-unit-filter').value;
+        const reportOutput = document.getElementById('report-output');
+        reportOutput.style.display = 'block';
+        reportOutput.innerHTML = '<h3>جاري إنشاء التقرير...</h3>';
+        
+        try {
+            const apiUrl = `/api/reports/machine-usage?startDate=${startDate}&endDate=${endDate}&ward=${ward}&internal_unit=${internal_unit}`;
+            const res = await fetch(apiUrl);
+            const data = await res.json();
+            if (!res.ok) throw new Error('فشل تحميل بيانات التقرير.');
+            renderReport(data, startDate, endDate);
+        } catch (error) {
+            reportOutput.innerHTML = `<h3 style="color:red;">حدث خطأ: ${error.message}</h3>`;
+        }
+    }
+
+    // استبدل الدالة الحالية بالكامل بهذه النسخة المحدثة
+function renderReport(data, startDate, endDate) {
+    const reportOutput = document.getElementById('report-output');
+    const printBtn = document.getElementById('print-btn');
+    
+    const tableRows = data.map(m => `<tr><td>${m.serial_number}</td><td>${m.model||'-'}</td><td>${m.ward||'-'}</td><td>${m.internal_unit||'-'}</td><td>${m.total_sessions}</td><td>${m.total_hours.toFixed(2)}</td></tr>`).join('');
+
+    reportOutput.innerHTML = `
+        <div class="report-header">
+            <h1>تقرير ساعات تشغيل الماكينات</h1>
+            <p>عن الفترة من ${startDate} إلى ${endDate}</p>
+        </div>
+        <div class="chart-wrapper">
+            <div class="chart-container">
+                <canvas id="usageChart"></canvas>
+            </div>
+        </div>
+        <table class="report-table">
+            <thead><tr><th>الرقم التسلسلي</th><th>الموديل</th><th>العنبر</th><th>الوحدة الداخلية</th><th>عدد الجلسات</th><th>إجمالي ساعات العمل</th></tr></thead>
+            <tbody>${tableRows.length > 0 ? tableRows : '<tr><td colspan="6" style="text-align:center;">لا توجد بيانات تطابق الفلترة.</td></tr>'}</tbody>
+        </table>`;
+    
+    const chartContainer = document.querySelector('.chart-container');
+    const minBarWidth = 40;
+    const chartWidth = data.length * minBarWidth;
+    chartContainer.style.width = `${Math.max(chartWidth, chartContainer.parentElement.clientWidth)}px`;
+
+    const ctx = document.getElementById('usageChart').getContext('2d');
+    if (usageChart) { usageChart.destroy(); }
+    usageChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: data.map(m => m.serial_number),
+            datasets: [{
+                label: 'إجمالي ساعات التشغيل',
+                data: data.map(m => m.total_hours),
+                backgroundColor: 'rgba(54, 162, 235, 0.6)',
+                borderColor: 'rgba(54, 162, 235, 1)',
+                borderWidth: 1
+            }]
+        },
+        options: { 
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { 
+                y: { 
+                    beginAtZero: true 
+                },
+                // ---  هذا هو الكود الجديد الذي تم إضافته  ---
+                x: {
+                    ticks: {
+                        maxRotation: 90, // أقصى زاوية دوران
+                        minRotation: 90  // أقل زاوية دوران
+                    }
+                }
+                // -----------------------------------------
+            } 
+        }
+    });
+
+    printBtn.style.display = 'inline-block';
+    feather.replace();
+}
+</script>
+</body>
+</html>

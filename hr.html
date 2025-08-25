@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>إدارة الموظفين</title>
+  
+    <script src="vendor/feather.min.js"></script>
+    <link rel="stylesheet" href="css/style.css">
+     <style>
+        /* ========================================= */
+        /* || تنسيقات خاصة بصفحة إدارة الموظفين || */
+        /* ========================================= */
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .page-header h1 {
+            font-size: 26px;
+            margin: 0;
+            color: var(--text-color);
+        }
+        .header-actions .btn {
+            margin-right: 10px;
+        }
+        .header-actions .btn:last-child {
+            margin-right: 0;
+        }
+        .filter-bar {
+            background-color: var(--card-bg);
+            border-radius: var(--border-radius);
+            padding: 20px;
+            margin-bottom: 25px;
+            box-shadow: var(--shadow);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            align-items: center;
+        }
+        .filter-bar input {
+            flex: 1;
+            min-width: 250px;
+            padding: 10px 15px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--border-radius-small);
+            font-family: 'Tajawal', sans-serif;
+            font-size: 15px;
+            color: var(--text-color);
+            background-color: var(--bg-color);
+        }
+        .filter-bar input:focus {
+            border-color: var(--primary-color);
+            outline: none;
+            box-shadow: 0 0 0 3px var(--primary-light);
+        }
+        .table-container {
+            overflow-x: auto;
+            background-color: var(--card-bg);
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+            margin-bottom: 25px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 15px;
+            white-space: nowrap;
+        }
+        table th,
+        table td {
+            padding: 15px 20px;
+            text-align: right;
+            border-bottom: 1px solid var(--border-color);
+        }
+        table th {
+            background-color: var(--primary-light);
+            color: var(--primary-color);
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        table tbody tr:hover {
+            background-color: var(--bg-color);
+        }
+        table tbody tr:last-child td {
+            border-bottom: none;
+        }
+        .actions-cell {
+            width: 1%;
+            text-align: center;
+        }
+        .actions-container {
+            display: flex;
+            gap: 5px;
+            justify-content: center;
+        }
+        .actions-btn {
+            background: none;
+            border: 1px solid var(--border-color);
+            border-radius: var(--border-radius-small);
+            padding: 8px 10px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            color: var(--text-muted);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .actions-btn:hover {
+            background-color: var(--primary-light);
+            color: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+        .actions-btn i {
+            width: 18px;
+            height: 18px;
+            stroke-width: 2;
+        }
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            margin-top: 25px;
+            padding: 15px 20px;
+            background-color: var(--card-bg);
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+        }
+        .pagination button {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: var(--border-radius-small);
+            padding: 10px 20px;
+            cursor: pointer;
+            font-family: 'Tajawal', sans-serif;
+            font-size: 16px;
+            transition: background-color 0.2s ease;
+        }
+        .pagination button:hover:not(:disabled) {
+            background-color: var(--primary-dark);
+        }
+        .pagination button:disabled {
+            background-color: var(--border-color);
+            cursor: not-allowed;
+            color: var(--text-muted);
+        }
+        .pagination span {
+            font-weight: 700;
+            color: var(--text-color);
+        }
+        /* Modals (consistent with patients.html) */
+        /* تم إزالة تعريف .modal المكرر من هنا */
+        .modal-content {
+            background-color: var(--card-bg);
+            margin: auto;
+            padding: 30px;
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+            width: 100%;
+            max-width: 600px; /* Adjusted max-width for staff modals */
+            animation: slideIn 0.3s ease-out forwards;
+            position: relative;
+            border: 1px solid var(--border-color);
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 15px;
+            margin-bottom: 25px;
+        }
+        .modal-header h2 {
+            margin: 0;
+            font-size: 22px;
+            color: var(--primary-color);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .close-btn {
+            color: var(--text-muted);
+            font-size: 30px;
+            font-weight: bold;
+            cursor: pointer;
+            background: none;
+            border: none;
+            padding: 0;
+            transition: color 0.2s ease;
+        }
+        .close-btn:hover, .close-btn:focus { color: var(--danger-color); }
+        .form-group { margin-bottom: 15px; }
+        .form-group label {
+            display: block;
+            font-weight: 500;
+            margin-bottom: 8px;
+            color: var(--text-color);
+            font-size: 14px;
+        }
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--border-radius-small);
+            font-family: 'Tajawal', sans-serif;
+            font-size: 15px;
+            color: var(--text-color);
+            background-color: var(--card-bg);
+            box-sizing: border-box;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+            border-color: var(--primary-color);
+            outline: none;
+            box-shadow: 0 0 0 3px var(--primary-light);
+        }
+        .form-group .error-message {
+            color: var(--danger-color);
+            font-size: 13px;
+            margin-top: 5px;
+            display: none;
+        }
+        .form-group.has-error input, .form-group.has-error select, .form-group.has-error textarea {
+            border-color: var(--danger-color);
+        }
+        .btn-submit { background-color: var(--success-color); color: white; border: none; padding: 12px 25px; font-size: 16px; font-weight: 700; border-radius: var(--border-radius-small); cursor: pointer; transition: background-color 0.2s ease; }
+        .btn-submit:hover { background-color: #157347; }
+        .btn-warning { background-color: var(--warning-color); color: white; border: none; padding: 12px 25px; font-size: 16px; font-weight: 700; border-radius: var(--border-radius-small); cursor: pointer; transition: background-color 0.2s ease; }
+        .btn-warning:hover { background-color: #ffb300; }
+        .btn-danger { background-color: var(--danger-color); color: white; border: none; padding: 12px 25px; font-size: 16px; font-weight: 700; border-radius: var(--border-radius-small); cursor: pointer; transition: background-color 0.2s ease; }
+        .btn-danger:hover { background-color: #bb2d3b; }
+        .btn-primary { background-color: var(--primary-color); color: white; border: none; padding: 12px 25px; font-size: 16px; font-weight: 700; border-radius: var(--border-radius-small); cursor: pointer; transition: background-color 0.2s ease; }
+        .btn-primary:hover { background-color: var(--primary-dark); }
+        .btn-secondary { background-color: var(--border-color); color: var(--text-color); border: none; padding: 12px 25px; font-size: 16px; font-weight: 700; border-radius: var(--border-radius-small); cursor: pointer; transition: background-color 0.2s ease; }
+        .btn-secondary:hover { background-color: #e0e0e0; }
+        /* Toast Notification */
+        .toast {
+            visibility: hidden; min-width: 250px; background-color: #333; color: #fff; text-align: center; border-radius: 8px; padding: 16px;
+            position: fixed; z-index: 1001; right: 20px; bottom: 20px; font-size: 16px; box-shadow: 0 6px 20px rgba(0,0,0,0.2); opacity: 0; transition: opacity 0.3s, visibility 0.3s;
+        }
+        .toast.show { visibility: visible; opacity: 1; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideIn { from { transform: translateY(-50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        /* Responsive */
+        @media (max-width: 768px) {
+            .filter-bar, .page-header, .header-actions { flex-direction: column; align-items: stretch; }
+            .modal-content { max-width: 95%; padding: 15px; }
+        }
+
+        /* Specific styles for leave/shift modals if they contain distinct UI elements */
+        .modal-form-section h4 {
+            font-size: 18px;
+            color: var(--text-color);
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px dashed var(--border-color);
+        }
+    </style>
+</head>
+<body>
+ <header class="main-header" id="header-placeholder"></header>
+    <main class="main-content">
+        <div class="container">
+            <div class="page-header">
+                <h1>إدارة الموظفين</h1>
+                <div class="header-actions">
+                    <button class="btn btn-secondary" onclick="openImportStaffModal()"><i data-feather="upload"></i> استيراد</button>
+                    <button class="btn btn-primary" onclick="openAddStaffModal()"><i data-feather="plus"></i> إضافة موظف</button>
+                </div>
+            </div>
+
+            <div class="filter-bar">
+                <input type="search" id="searchInput" placeholder="ابحث بالاسم أو الرقم القومي...">
+                <select id="statusFilter">
+                    <option value="">كل حالات التوظيف</option>
+                    <option value="معين">معين</option>
+                    <option value="متعاقد">متعاقد</option>
+                    <option value="منتدب">منتدب</option>
+                    <option value="شركة خاصة">شركة خاصة</option>
+                </select>
+            </div>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>الاسم</th>
+                            <th>المسمى الوظيفي</th>
+                            <th>حالة التوظيف</th>
+                            <th>الدرجة</th>
+                            <th>تاريخ استلام العمل</th>
+                            <th class="actions-cell">إجراءات</th>
+                        </tr>
+                    </thead>
+                    <tbody id="staffBody"></tbody>
+                </table>
+            </div>
+            <div class="pagination" id="pagination-controls"></div>
+        </div>
+    </main>
+    <footer class="main-footer" id="footer-placeholder"></footer>
+    
+    <div id="main-modal" class="modal"></div>
+    <div id="toast" class="toast"></div>
+
+<script>
+
+    let currentPage = 1;
+    const modal = document.getElementById('main-modal');
+    const toast = document.getElementById("toast");
+
+    function showToast(message, isError = false) {
+        toast.textContent = message;
+        toast.style.backgroundColor = isError ? "var(--danger-color)" : "var(--success-color)";
+        toast.classList.add('show');
+        setTimeout(() => { toast.classList.remove("show"); }, 3000);
+    }
+
+    function closeModal() {
+        modal.classList.remove('show');
+        modal.innerHTML = '';
+    }
+
+    async function loadStaff() {
+        const search = document.getElementById('searchInput').value;
+        const employmentStatus = document.getElementById('statusFilter').value;
+
+        try {
+            const res = await fetch(`/api/staff?page=${currentPage}&limit=15&search=${search}&employment_status=${employmentStatus}`);
+            const result = await res.json();
+            const { data, total, totalPages } = result;
+            const tbody = document.getElementById('staffBody');
+            tbody.innerHTML = '';
+
+            if (data.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 20px;">لا توجد بيانات تطابق البحث.</td></tr>`;
+                updatePagination(0, 1);
+                return;
+            }
+
+            data.forEach(staff => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${staff.name}</td>
+                    <td>${staff.job_title || '-'}</td>
+                    <td>${staff.employment_status || '-'}</td>
+                    <td>${staff.grade || '-'}</td>
+                    <td>${staff.work_start_date || '-'}</td>
+                    <td class="actions-cell">
+                        <div class="actions-container">
+                            <button class="actions-btn" title="تعديل" onclick='openEditStaffModal(${JSON.stringify(staff)})'><i data-feather="edit-2"></i></button>
+                            <button class="actions-btn" title="تسجيل إجازة" onclick='openLeaveRecordModal(${JSON.stringify(staff)})'><i data-feather="calendar"></i></button>
+                            <button class="actions-btn" title="تغيير وردية" onclick='openShiftChangeModal(${JSON.stringify(staff)})'><i data-feather="repeat"></i></button>
+                            <button class="actions-btn" title="أرشفة" onclick='confirmArchiveStaff(${staff.id}, "${staff.name}")'><i data-feather="archive"></i></button>
+                        </div>
+                    </td>`;
+                tbody.appendChild(row);
+            });
+            feather.replace();
+            updatePagination(totalPages, currentPage);
+        } catch (err) {
+            console.error('خطأ في تحميل الموظفين:', err);
+            tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: red;">حدث خطأ.</td></tr>`;
+            updatePagination(0, 1);
+        }
+    }
+
+    function updatePagination(totalPages, page) {
+        const controls = document.getElementById('pagination-controls');
+        controls.innerHTML = `
+            <button onclick="changePage(${page - 1})" ${page <= 1 ? 'disabled' : ''}>السابق</button>
+            <span>صفحة ${page} من ${totalPages || 1}</span>
+            <button onclick="changePage(${page + 1})" ${page >= totalPages ? 'disabled' : ''}>التالي</button>
+        `;
+    }
+
+    function changePage(newPage) { currentPage = newPage; loadStaff(); }
+
+    function openAddStaffModal() {
+        modal.innerHTML = `
+            <div class="modal-content">
+                <div class="modal-header"><h2><i data-feather="user-plus"></i> إضافة موظف جديد</h2><button class="close-btn" onclick="closeModal()">&times;</button></div>
+                <form id="addStaffForm">
+                    <div class="form-grid">
+                        <div class="form-group"><label>الاسم*</label><input type="text" id="name" required></div>
+                        <div class="form-group"><label>الرقم القومي</label><input type="text" id="national_id" maxlength="14"></div>
+                        <div class="form-group"><label>المسمى الوظيفي*</label><input type="text" id="job_title" required></div>
+                        <div class="form-group"><label>التخصص</label><input type="text" id="specialization"></div>
+                        <div class="form-group">
+                            <label>الدرجة*</label>
+                            <select id="grade" required>
+                                <option value="" disabled selected>اختر الدرجة...</option>
+                                <option value="الأولى">الأولى</option><option value="الثانية">الثانية</option><option value="الثالثة">الثالثة</option>
+                                <option value="الرابعة">الرابعة</option><option value="متعاقد">متعاقد</option><option value="بدون درجة">بدون درجة</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>حالة التوظيف</label>
+                            <select id="employment_status">
+                                <option value="">اختر الحالة...</option>
+                                <option value="معين">معين</option><option value="متعاقد">متعاقد</option><option value="منتدب">منتدب</option><option value="شركة خاصة">شركة خاصة</option>
+                            </select>
+                        </div>
+                        <div class="form-group"><label>تاريخ التعيين</label><input type="date" id="appointment_date"></div>
+                        <div class="form-group"><label>تاريخ استلام العمل</label><input type="date" id="work_start_date"></div>
+                        <div class="form-group"><label>رقم الهاتف</label><input type="text" id="phone"></div>
+                        <div class="form-group full-width">
+                            <label>الوردية الافتراضية</label> <select id="default_shift">
+                                <option value="">بدون</option><option value="ص">صباحي</option><option value="م">مسائي</option><option value="س">سهرة</option>
+                                <option value="غ">غياب</option><option value="ر">راحة</option><option value="أ">إجازة اعتيادية</option><option value="إ">إجازة طارئة</option>
+                            </select>
+                        </div>
+                        <div class="form-group full-width"><label>العنوان</label><input type="text" id="address"></div>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width:100%; margin-top:20px;">💾 حفظ</button>
+                </form>
+            </div>`;
+        feather.replace();
+        modal.classList.add('show');
+        document.getElementById('addStaffForm').addEventListener('submit', handleAddStaffSubmit);
+    }
+
+    async function handleAddStaffSubmit(e) {
+        e.preventDefault();
+        const data = {
+            name: document.getElementById('name').value, national_id: document.getElementById('national_id').value,
+            phone: document.getElementById('phone').value, address: document.getElementById('address').value,
+            job_title: document.getElementById('job_title').value, specialization: document.getElementById('specialization').value,
+            employment_status: document.getElementById('employment_status').value, 
+            appointment_date: document.getElementById('appointment_date').value,
+            work_start_date: document.getElementById('work_start_date').value,
+            grade: document.getElementById('grade').value,
+            default_shift: document.getElementById('default_shift').value
+        };
+        try {
+            const res = await fetch('/api/staff', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data) });
+            const result = await res.json();
+            if(!res.ok) throw new Error(result.error);
+            showToast(result.message);
+            closeModal();
+            loadStaff();
+        } catch(err) { showToast(`فشل إضافة الموظف: ${err.message}`, true); }
+    }
+
+ function openEditStaffModal(staff) {
+        modal.innerHTML = `
+            <div class="modal-content">
+                <div class="modal-header"><h2><i data-feather="edit"></i> تعديل بيانات: ${staff.name}</h2><button class="close-btn" onclick="closeModal('main-modal')">&times;</button></div>
+                <form id="editStaffForm">
+                    <input type="hidden" id="edit_id" value="${staff.id}">
+                    <div class="form-grid">
+                        <div class="form-group"><label>الاسم*</label><input type="text" id="edit_name" value="${staff.name || ''}" required></div>
+                        <div class="form-group"><label>الرقم القومي</label><input type="text" id="edit_national_id" value="${staff.national_id || ''}" maxlength="14"></div>
+                        <div class="form-group"><label>المسمى الوظيفي*</label><input type="text" id="edit_job_title" value="${staff.job_title || ''}" required></div>
+                        <div class="form-group"><label>التخصص</label><input type="text" id="edit_specialization" value="${staff.specialization || ''}"></div>
+                        <div class="form-group">
+                            <label>الدرجة*</label>
+                            <select id="edit_grade" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label>حالة التوظيف</label>
+                            <select id="edit_employment_status"></select>
+                        </div>
+                        <div class="form-group"><label>تاريخ التعيين</label><input type="date" id="edit_appointment_date" value="${staff.appointment_date || ''}"></div>
+                        <div class="form-group"><label>تاريخ استلام العمل</label><input type="date" id="edit_work_start_date" value="${staff.work_start_date || ''}"></div>
+                        <div class="form-group"><label>رقم الهاتف</label><input type="text" id="edit_phone" value="${staff.phone || ''}"></div>
+                        <div class="form-group full-width">
+                            <label>الوردية الافتراضية</label>
+                            <select id="edit_default_shift"></select>
+                        </div>
+                        <div class="form-group full-width"><label>العنوان</label><input type="text" id="edit_address" value="${staff.address || ''}"></div>
+                    </div>
+                    <button type="submit" class="btn btn-warning" style="width:100%; margin-top:20px;">💾 حفظ التعديلات</button>
+                </form>
+            </div>`;
+
+        // ملء قوائم select بالخيارات والقيم المحددة
+        const gradeSelect = document.getElementById('edit_grade');
+        ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'متعاقد', 'بدون درجة'].forEach(g => gradeSelect.innerHTML += `<option value="${g}" ${staff.grade === g ? 'selected' : ''}>${g}</option>`);
+        
+        const statusSelect = document.getElementById('edit_employment_status');
+        ['معين', 'متعاقد', 'منتدب', 'شركة خاصة'].forEach(s => statusSelect.innerHTML += `<option value="${s}" ${staff.employment_status === s ? 'selected' : ''}>${s}</option>`);
+
+        const shiftSelect = document.getElementById('edit_default_shift');
+        const shifts = { 'ص':'صباحي', 'م':'مسائي', 'س':'سهرة', 'غ':'غياب', 'ر':'راحة', 'أ':'إجازة اعتيادية', 'إ':'إجازة طارئة' };
+        shiftSelect.innerHTML = '<option value="">بدون</option>';
+        for(const [code, name] of Object.entries(shifts)) {
+            shiftSelect.innerHTML += `<option value="${code}" ${staff.default_shift === code ? 'selected' : ''}>${name}</option>`;
+        }
+        
+        feather.replace();
+        modal.classList.add('show');
+        document.getElementById('editStaffForm').addEventListener('submit', handleEditStaffSubmit);
+    }
+	
+	async function handleEditStaffSubmit(e) {
+        e.preventDefault();
+        const id = document.getElementById('edit_id').value;
+        const data = {
+            name: document.getElementById('edit_name').value, national_id: document.getElementById('edit_national_id').value,
+            phone: document.getElementById('edit_phone').value, address: document.getElementById('edit_address').value,
+            job_title: document.getElementById('edit_job_title').value, specialization: document.getElementById('edit_specialization').value,
+            employment_status: document.getElementById('edit_employment_status').value, 
+            appointment_date: document.getElementById('edit_appointment_date').value,
+            work_start_date: document.getElementById('edit_work_start_date').value,
+            grade: document.getElementById('edit_grade').value,
+            default_shift: document.getElementById('edit_default_shift').value
+        };
+
+        try {
+            const res = await fetch(`/api/staff/${id}`, { method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data) });
+            const result = await res.json();
+            if(!res.ok) throw new Error(result.error);
+            showToast(result.message);
+            closeModal();
+            loadStaff();
+        } catch(err) { showToast(`فشل تعديل الموظف: ${err.message}`, true); }
+    }
+
+    // =================================================================
+    // ||   *** START: دوال تغيير الوردية الجديدة والمطورة *** ||
+    // =================================================================
+    async function openShiftChangeModal(staff) {
+        try {
+            const res = await fetch('/api/staff');
+            if (!res.ok) throw new Error('فشل تحميل قائمة الموظفين');
+            const result = await res.json();
+            const allStaff = result.data;
+            
+            let substituteOptions = '<option value="">لا يوجد بديل</option>';
+            allStaff.forEach(s => {
+                if (s.id !== staff.id) {
+                    substituteOptions += `<option value="${s.id}">${s.name}</option>`;
+                }
+            });
+
+            modal.innerHTML = `
+                <div class="modal-content">
+                    <div class="modal-header"><h2><i data-feather="repeat"></i> تغيير وردية لـ: ${staff.name}</h2><button class="close-btn" onclick="closeModal()">&times;</button></div>
+                    <form id="shiftChangeForm">
+                        <input type="hidden" id="shift_staff_id" value="${staff.id}">
+                        <div class="form-group"><label for="shift_date">تاريخ الوردية*</label><input type="date" id="shift_date" required></div>
+                        <div class="form-group">
+                            <label for="new_shift_type">نوع الوردية الجديد*</label>
+                            <select id="new_shift_type" required>
+                                <option value="" disabled selected>اختر نوع الوردية...</option>
+                                <option value="صباحي">صباحي</option><option value="مسائي">مسائي</option><option value="سهرة">سهرة</option>
+                                <option value="لونج">لونج (يوم كامل)</option><option value="راحة">راحة</option><option value="إجازة">إجازة</option>
+                                <option value="تغطية">تغطية (سيتم تحديد البديل)</option>
+                            </select>
+                        </div>
+                        <div class="form-group" id="substitute_group" style="display:none;"><label for="substitute_staff_id">الموظف البديل</label><select id="substitute_staff_id">${substituteOptions}</select></div>
+                        <div class="form-group"><label for="shift_notes">ملاحظات</label><textarea id="shift_notes" rows="3"></textarea></div>
+                        <button type="submit" class="btn btn-primary" style="width:100%; margin-top:15px;">💾 حفظ التغيير</button>
+                    </form>
+                </div>`;
+            
+            feather.replace();
+            modal.classList.add('show');
+            
+            document.getElementById('new_shift_type').addEventListener('change', function() {
+                document.getElementById('substitute_group').style.display = (this.value === 'تغطية') ? 'block' : 'none';
+            });
+            
+            document.getElementById('shiftChangeForm').addEventListener('submit', handleShiftChangeFormSubmit);
+
+        } catch (err) {
+            showToast('فشل تحميل قائمة الموظفين للبدلاء.', true);
+        }
+    }
+
+    async function handleShiftChangeFormSubmit(e) {
+        e.preventDefault();
+        const data = {
+            staff_id: document.getElementById('shift_staff_id').value,
+            shift_date: document.getElementById('shift_date').value,
+            new_shift_type: document.getElementById('new_shift_type').value,
+            substitute_staff_id: document.getElementById('substitute_staff_id').value,
+            notes: document.getElementById('shift_notes').value
+        };
+
+        if (!data.shift_date || !data.new_shift_type) {
+            showToast('الرجاء إدخال تاريخ الوردية ونوعها الجديد.', true);
+            return;
+        }
+
+        try {
+            const res = await fetch('/api/staff/shift-change', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.error);
+            showToast(result.message);
+            closeModal();
+        } catch (err) {
+            showToast(`❌ فشل تسجيل التغيير: ${err.message}`, true);
+        }
+    }
+    // =================================================================
+    // ||    *** END: دوال تغيير الوردية الجديدة والمطورة *** ||
+    // =================================================================
+
+function openLeaveRecordModal(staff) {
+        modal.innerHTML = `<div class="modal-content"><div class="modal-header"><h2><i data-feather="calendar"></i> تسجيل إجازة لـ: ${staff.name}</h2><button class="close-btn" onclick="closeModal()">&times;</button></div><form id="leaveRecordForm"><input type="hidden" id="leave_staff_id" value="${staff.id}"><div class="form-group"><label>نوع الإجازة*</label><select id="leave_type" required><option value="">اختر</option><option>اعتيادية</option><option>عارضة</option><option>مرضية</option><option>بدون أجر</option></select></div><div class="form-group"><label>تاريخ البدء*</label><input type="date" id="leave_start_date" required></div><div class="form-group"><label>تاريخ الانتهاء*</label><input type="date" id="leave_end_date" required></div><div class="form-group"><label>السبب</label><textarea id="leave_reason" rows="3"></textarea></div><button type="submit" class="btn btn-primary" style="width:100%">💾 تسجيل</button></form></div>`;
+        feather.replace();
+        modal.classList.add('show');
+        document.getElementById('leaveRecordForm').addEventListener('submit', handleLeaveRecordFormSubmit);
+    }
+
+    async function handleLeaveRecordFormSubmit(e) {
+        e.preventDefault();
+        const data = {
+            staff_id: document.getElementById('leave_staff_id').value, leave_type: document.getElementById('leave_type').value,
+            start_date: document.getElementById('leave_start_date').value, end_date: document.getElementById('leave_end_date').value,
+            reason: document.getElementById('leave_reason').value
+        };
+        try {
+            const res = await fetch('/api/leave', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+            if(!res.ok) throw new Error((await res.json()).error);
+            showToast('✅ تم تسجيل الإجازة.');
+            closeModal();
+        } catch(err) { showToast(`❌ فشل تسجيل الإجازة: ${err.message}`, true); }
+    }
+
+    function openShiftChangeModal(staff) {
+        modal.innerHTML = `<div class="modal-content"><div class="modal-header"><h2><i data-feather="repeat"></i> تغيير وردية لـ: ${staff.name}</h2><button class="close-btn" onclick="closeModal()">&times;</button></div><form id="shiftChangeForm"><input type="hidden" id="shift_staff_id" value="${staff.id}"><div class="form-group"><label>الوردية السابقة</label><input type="text" id="old_shift"></div><div class="form-group"><label>الوردية الجديدة*</label><input type="text" id="new_shift" required></div><div class="form-group"><label>تاريخ التغيير*</label><input type="date" id="change_date" required></div><div class="form-group"><label>ملاحظات</label><textarea id="shift_notes" rows="3"></textarea></div><button type="submit" class="btn btn-primary" style="width:100%">💾 تسجيل</button></form></div>`;
+        feather.replace();
+        modal.classList.add('show');
+        document.getElementById('shiftChangeForm').addEventListener('submit', handleShiftChangeFormSubmit);
+    }
+
+    async function handleShiftChangeFormSubmit(e) {
+        e.preventDefault();
+        const data = {
+            staff_id: document.getElementById('shift_staff_id').value, old_shift: document.getElementById('old_shift').value,
+            new_shift: document.getElementById('new_shift').value, change_date: document.getElementById('change_date').value,
+            notes: document.getElementById('shift_notes').value
+        };
+        try {
+            const res = await fetch('/api/shift/change', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+            if(!res.ok) throw new Error((await res.json()).error);
+            showToast('✅ تم تسجيل تغيير الوردية.');
+            closeModal();
+        } catch(err) { showToast(`❌ فشل تسجيل التغيير: ${err.message}`, true); }
+    }
+    
+    function openImportStaffModal() {
+        modal.innerHTML = `<div class="modal-content" style="max-width: 500px;"><div class="modal-header"><h2><i data-feather="upload"></i> استيراد الموظفين</h2><button class="close-btn" onclick="closeModal()">&times;</button></div><p style="margin-bottom: 20px; color: var(--text-muted);">يرجى تحميل ملف Excel بنفس ترتيب الأعمدة في <a href="/api/staff/template/download" target="_blank">النموذج</a>.</p><form id="importForm" enctype="multipart/form-data"><div class="form-group"><label for="excelFile">اختر ملف Excel</label><input type="file" id="excelFile" accept=".xlsx, .xls" required></div><button type="submit" class="btn btn-primary" style="width:100%;">استيراد</button></form></div>`;
+        feather.replace();
+        modal.classList.add('show');
+        document.getElementById('importForm').addEventListener('submit', handleImportSubmit);
+    }
+    
+    async function handleImportSubmit(e) {
+        e.preventDefault();
+        const formData = new FormData();
+        formData.append('file', document.getElementById('excelFile').files[0]);
+        try {
+            const res = await fetch('/api/staff/import', { method: 'POST', body: formData });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.details || result.error);
+            showToast(result.message);
+            closeModal();
+            loadStaff();
+        } catch (error) { showToast(`فشل الاستيراد: ${error.message}`, true); }
+    }
+
+    async function confirmArchiveStaff(staffId, staffName) {
+        if (confirm(`هل أنت متأكد من أرشفة الموظف "${staffName}"؟`)) {
+            try {
+                const res = await fetch('/api/archive/staff-manual', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ staffId }) });
+                const result = await res.json();
+                if (!res.ok) throw new Error(result.error);
+                showToast('✅ ' + result.message);
+                loadStaff();
+            } catch (error) { showToast(`❌ فشل أرشفة الموظف: ${error.message}`, true); }
+        }
+    }
+
+    // --- مستمعات الأحداث الرئيسية ---
+    document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('searchInput').addEventListener('input', () => { currentPage = 1; loadStaff(); });
+        document.getElementById('statusFilter').addEventListener('change', () => { currentPage = 1; loadStaff(); });
+        
+        window.onclick = (event) => { if (event.target === modal) closeModal(); };
+
+        Promise.all([ fetch('includes/header.html').then(res => res.text()), fetch('includes/footer.html').then(res => res.text()) ])
+            .then(([headerHtml, footerHtml]) => {
+                document.getElementById('header-placeholder').innerHTML = headerHtml;
+                document.getElementById('footer-placeholder').innerHTML = footerHtml;
+                feather.replace();
+                loadStaff();
+            });
+    });
+</script>
+</body>
+</html>

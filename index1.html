@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>الرئيسية - نظام إدارة وحدة الكلى</title>
+    <script src="vendor/feather.min.js"></script>
+    <link rel="stylesheet" href="css/style.css">
+	<script src="/js/auth.js"></script>
+    <style>
+        /* تم دمج كل الأنماط هنا لضمان عملها بشكل صحيح */
+        #dashboard-page .main-content{padding:0}.dashboard-container{max-width:1600px;margin:0 auto;padding:25px}.welcome-header{margin-bottom:25px;padding-left:10px}.welcome-header h1{font-size:28px;margin-bottom:5px}.welcome-header p{font-size:16px;color:var(--text-muted)}.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;margin-bottom:25px}.kpi-card{background-color:var(--card-bg);border-radius:var(--border-radius);padding:20px;box-shadow:var(--shadow);display:flex;gap:15px;align-items:center;border-left:5px solid var(--primary-color)}.kpi-card.sessions{border-color:#1abc9c}.kpi-card.supplies{border-color:#f39c12}.kpi-card.staff{border-color:#34495e}.kpi-icon{background-color:var(--primary-light);color:var(--primary-color);width:50px;height:50px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0}.kpi-card.sessions .kpi-icon{background-color:#e8f8f5;color:#1abc9c}.kpi-card.supplies .kpi-icon{background-color:#fef5e7;color:#f39c12}.kpi-card.staff .kpi-icon{background-color:#ebedef;color:#34495e}.kpi-content .label{color:var(--text-muted);font-size:14px;margin-bottom:5px}.kpi-content .value{font-size:28px;font-weight:700}.kpi-comparison{display:flex;align-items:center;font-size:13px;margin-top:5px}.kpi-comparison.positive{color:var(--success-color)}.kpi-comparison.negative{color:var(--danger-color)}.main-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(350px,1fr));gap:25px}.widget{background-color:var(--card-bg);border-radius:var(--border-radius);padding:25px;box-shadow:var(--shadow)}.widget h3{margin-top:0;font-size:18px;color:var(--primary-color);display:flex;align-items:center;gap:10px;padding-bottom:15px;border-bottom:1px solid var(--border-color);margin-bottom:20px}.actions-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:15px}.actions-grid a{background-color:var(--primary-light);color:var(--primary-color);text-decoration:none;padding:15px;border-radius:.5rem;text-align:center;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:10px;transition:all .2s ease}.actions-grid a:hover{transform:translateY(-5px);box-shadow:var(--shadow-medium);background-color:var(--primary-color);color:#fff}.attention-list{list-style:none;padding:0;margin:0;max-height:400px;overflow-y:auto}.attention-list li{display:flex;gap:15px;align-items:center;padding:12px 0;border-bottom:1px solid #f0f0f0}.attention-list li:last-child{border-bottom:none}.attention-list .alert-icon{flex-shrink:0;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center}.alert-type-expiring .alert-icon{background-color:#fff8e1;color:#f57f17}.alert-type-low_stock .alert-icon{background-color:#fff3e0;color:#ef6c00}.alert-type-expired .alert-icon{background-color:#ffebee;color:#c62828}.alert-text{font-weight:500;margin-bottom:3px}.alert-details{font-size:13px;color:var(--text-muted)}
+        .kpi-breakdown{margin-top:10px;font-size:13px;color:var(--text-muted);display:flex;flex-wrap:wrap;gap:0 15px}.kpi-breakdown strong{color:var(--text-color);font-weight:700}.kpi-footer{margin-top:15px;padding-top:10px;border-top:1px solid var(--border-color);text-align:left}.details-btn{background:none;border:none;color:var(--primary-color);font-weight:600;font-size:13px;cursor:pointer;transition:all .2s ease}.details-btn:hover{color:var(--primary-dark);text-decoration:underline}.modal{display:none;position:fixed;z-index:1001;left:0;top:0;width:100%;height:100%;overflow:auto;background-color:rgba(0,0,0,.5);justify-content:center;align-items:center}.modal.show{display:flex}.modal-content{background-color:var(--card-bg);margin:auto;padding:25px;border-radius:var(--border-radius);box-shadow:var(--shadow);width:90%;max-width:600px;animation:slideIn .3s}.modal-header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border-color);padding-bottom:15px;margin-bottom:20px}.modal-header h2{margin:0;font-size:20px;color:var(--primary-color)}.details-list{list-style:none;padding:0;margin:0;max-height:50vh;overflow-y:auto}.details-list li{padding:10px 15px;border-bottom:1px solid #eee;display:flex;justify-content:space-between}.details-list li:last-child{border-bottom:none}.details-list .detail-label{color:var(--text-muted)}
+    </style>
+</head>
+<body id="dashboard-page">
+    <header class="main-header" id="header-placeholder"></header>
+
+    <main class="main-content">
+        <div class="dashboard-container">
+            <header class="welcome-header">
+                <h1>أهلاً بك في لوحة التحكم</h1>
+                <p>نظرة سريعة ومميزة على أداء الوحدة وأهم التنبيهات الحالية.</p>
+            </header>
+
+            <section class="kpi-grid" id="kpi-container">
+                </section>
+
+            <section class="main-grid">
+                <div class="widget">
+                    <h3><i data-feather="grid"></i> أقسام النظام</h3>
+                    <div class="actions-grid">
+                        <a href="patients.html"><i data-feather="users"></i><span>إدارة المرضى</span></a>
+						<a href="monthly-rosterP.html"><i data-feather="users"></i><span>الجدول الشهرى</span></a>
+                        <a href="sessions.html"><i data-feather="check-square"></i><span>تسجيل الجلسات</span></a>
+						<a href="manage-sessions.html"><i data-feather="check-square"></i><span>ادارة الجلسات</span></a>
+                        <a href="lab-results.html"><i data-feather="thermometer"></i><span>التحاليل</span></a>
+                        <a href="print-cards.html"><i data-feather="printer"></i><span>طباعة الكروت</span></a>
+                        <a href="hr.html"><i data-feather="briefcase"></i><span>الموظفين</span></a>
+						<a href="monthly-roster.html"><i data-feather="briefcase"></i><span>الروستر الشهرى</span></a>
+                        <a href="machines.html"><i data-feather="settings"></i><span>الماكينات</span></a>
+                        <a href="supplies.html"><i data-feather="archive"></i><span>المخزن</span></a>
+                        <a href="statistics.html"><i data-feather="bar-chart-2"></i><span>الإحصائيات</span></a>
+                        <a href="archive.html"><i data-feather="database"></i><span>الأرشفة</span></a>
+                    </div>
+                </div>
+                <div class="widget">
+                    <h3><i data-feather="alert-triangle"></i> تحت الملاحظة</h3>
+                    <ul class="attention-list" id="attention-list">
+                        <li>جاري تحميل التنبيهات...</li>
+                    </ul>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <footer class="main-footer" id="footer-placeholder"></footer>
+    <div id="details-modal" class="modal"></div>
+    <div id="toast" class="toast"></div>
+
+<script>
+ checkAuth();
+    function openDetailsModal(title, content) {const modal=document.getElementById("details-modal");modal.innerHTML=`<div class="modal-content"><div class="modal-header"><h2>${title}</h2><button class="close-btn" onclick="closeDetailsModal()">&times;</button></div><div class="modal-body">${content}</div></div>`,modal.classList.add("show")}
+    function closeDetailsModal(){const modal=document.getElementById("details-modal");modal.classList.remove("show"),modal.innerHTML=""}
+    async function showSessionDetails(){openDetailsModal("تفاصيل جلسات اليوم","<p>جاري التحميل...</p>");const t=(new Date).toISOString().split("T")[0],e=await fetch(`/api/schedule/daily?date=${t}`),o=await e.json();let n='<ul class="details-list">';o.scheduledPatients&&o.scheduledPatients.length>0?o.scheduledPatients.forEach(t=>{n+=`<li><span>${t.name}</span> <span class="detail-label">الوردية ${t.shift}</span></li>`}):n+="<li>لا توجد جلسات مجدولة لليوم.</li>",n+="</ul>",openDetailsModal("تفاصيل جلسات اليوم",n)}
+    async function showPatientDetails(t){const e={active:"المرضى النشطين",expiring:"إحالات قيد الانتهاء",expired:"إحالات منتهية"};openDetailsModal(`قائمة ${e[t]}`,"<p>جاري التحميل...</p>");const o=await fetch(`/api/patients?status=${t}&limit=200`),n=await o.json();let a='<ul class="details-list">';n.data&&n.data.length>0?n.data.forEach(t=>{a+=`<li><span>${t.name}</span> <span class="detail-label">ينتهي في: ${t.referral_expiry}</span></li>`}):a+="<li>لا توجد بيانات لعرضها.</li>",a+="</ul>",openDetailsModal(`قائمة ${e[t]}`,a)}
+    async function showNewPatientDetails(){const t=new Date,e=new Date(t.getFullYear(),t.getMonth(),1).toISOString().split("T")[0],o=t.toISOString().split("T")[0];openDetailsModal("المرضى الجدد هذا الشهر","<p>جاري التحميل...</p>");const n=await fetch(`/api/patients/by-added-date?startDate=${e}&endDate=${o}`),a=await n.json();let i='<ul class="details-list">';a.data&&a.data.length>0?a.data.forEach(t=>{i+=`<li><span>${t.name}</span> <span class="detail-label">أضيف في: ${t.added_date}</span></li>`}):i+="<li>لا يوجد مرضى جدد هذا الشهر.</li>",i+="</ul>",openDetailsModal("المرضى الجدد هذا الشهر",i)}
+    async function showSupplyDetails(t){const e={low_stock:"المستلزمات منخفضة المخزون",expired:"المستلزمات منتهية الصلاحية"};openDetailsModal(`قائمة ${e[t]}`,"<p>جاري التحميل...</p>");const o=await fetch(`/api/supplies?status=${t}`),n=await o.json();let a='<ul class="details-list">';n&&n.length>0?n.forEach(e=>{const o="low_stock"===t?`الكمية: ${e.quantity}`:`ينتهي في: ${e.expiry_date}`;a+=`<li><span>${e.name}</span> <span class="detail-label">${o}</span></li>`}):a+="<li>لا توجد بيانات لعرضها.</li>",a+="</ul>",openDetailsModal(`قائمة ${e[t]}`,a)}
+    async function showStaffDetails(){openDetailsModal("قائمة الموظفين","<p>جاري التحميل...</p>");const t=await fetch("/api/staff?all=true"),e=await t.json();let o='<ul class="details-list">';e.data&&e.data.length>0?e.data.forEach(t=>{o+=`<li><span>${t.name}</span> <span class="detail-label">${t.job_title||""}</span></li>`}):o+="<li>لا توجد بيانات لعرضها.</li>",o+="</ul>",openDetailsModal("قائمة الموظفين",o)}
+    function calculatePercentageChange(t,e){return 0===e?t>0?{value:"∞",class:"positive",icon:"arrow-up"}:{value:"0",class:"",icon:"minus"}:t===e?{value:"0",class:"",icon:"minus"}:{value:(((t-e)/e)*100).toFixed(1),class:t>=e?"positive":"negative",icon:t>=e?"arrow-up":"arrow-down"}}
+
+    // =================================================================
+    // ||   *** START: النسخة النهائية والمصححة بالكامل للـ Script *** ||
+    // =================================================================
+    
+    // دالة تهيئة الهيدر (الساعة والرابط النشط)
+    function initializeHeader() {
+        const timeElement = document.getElementById('live-time');
+        const dateElement = document.getElementById('live-date');
+        function updateClock() {
+            const now = new Date();
+            if(timeElement) timeElement.textContent = now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+            if(dateElement) dateElement.textContent = now.toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        }
+        if (timeElement && dateElement) {
+            updateClock();
+            setInterval(updateClock, 1000);
+        }
+        const currentPath = window.location.pathname.split('/').pop() || 'index.html';
+        document.querySelectorAll('.main-nav ul li a').forEach(link => {
+            if (link.getAttribute('href') && link.getAttribute('href').endsWith(currentPath)) {
+                link.classList.add('active');
+            }
+        });
+        if (typeof feather !== 'undefined') feather.replace();
+    }
+
+    // الدالة الرئيسية لتحميل الداشبورد
+    async function loadDashboard() {
+    const kpiContainer = document.getElementById('kpi-container');
+    const attentionList = document.getElementById('attention-list');
+    kpiContainer.innerHTML = `<div class="kpi-card"><div class="kpi-content"><div class="label">جاري تحميل البيانات...</div></div></div>`;
+
+    try {
+        const today = new Date();
+        const endDate = today.toISOString().split('T')[0];
+        const startDate = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split('T')[0];
+        
+        // --- تحديث هنا: إضافة طلب التنبيهات الجديدة ---
+        const [statsRes, scheduleRes, expiringRes, lowStockRes, expiredSuppliesRes, criticalLabsRes] = await Promise.all([
+            fetch(`/api/statistics?startDate=${startDate}&endDate=${endDate}`),
+            fetch(`/api/schedule/daily?date=${endDate}`),
+            fetch("/api/patients?status=expiring"),
+            fetch("/api/supplies?status=low_stock"),
+            fetch("/api/supplies?status=expired"),
+            fetch("/api/alerts/critical-labs") // <-- الطلب الجديد
+        ]);
+
+        if (!statsRes.ok || !scheduleRes.ok || !expiringRes.ok || !lowStockRes.ok || !expiredSuppliesRes.ok || !criticalLabsRes.ok) {
+            throw new Error("فشل تحميل بعض بيانات الداشبورد.");
+        }
+
+        const statsData = await statsRes.json();
+        const scheduleData = await scheduleRes.json();
+        const expiringData = await expiringRes.json();
+        const lowStockData = await lowStockRes.json();
+        const expiredSuppliesData = await expiredSuppliesRes.json();
+        const criticalLabsData = await criticalLabsRes.json();
+			
+
+            const { currentPeriod, previousPeriod, other_stats } = statsData;
+
+            const kpis = [
+                {type:"sessions",icon:"calendar",label:"إجمالي جلسات اليوم",value:scheduleData.scheduledPatients.length,onclick:"showSessionDetails()",breakdown:scheduleData.scheduledPatients.reduce((t,e)=>(t[e.shift]=(t[e.shift]||0)+1,t),{"1":0,"2":0,"3":0,"4":0})},
+                {type:"patients",icon:"users",label:"إجمالي المرضى النشطين",value:currentPeriod.active_referrals,prev:previousPeriod.active_referrals,onclick:"showPatientDetails('active')"},
+                {type:"patients",icon:"user-plus",label:"مرضى جدد هذا الشهر",value:currentPeriod.new_patients,prev:previousPeriod.new_patients,onclick:"showNewPatientDetails()"},
+                {type:"sessions",icon:"activity",label:"جلسات هذا الشهر",value:currentPeriod.total_sessions,prev:previousPeriod.total_sessions},
+                {type:"sessions",icon:"droplet",label:"جلسات بنقل دم",value:currentPeriod.sessions_with_blood,prev:previousPeriod.sessions_with_blood},
+                {type:"patients",icon:"user-check",label:"إحالات قيد الانتهاء",value:expiringData.total,onclick:"showPatientDetails('expiring')"},
+                {type:"patients",icon:"user-x",label:"إحالات منتهية",value:currentPeriod.expired_referrals,prev:previousPeriod.expired_referrals,onclick:"showPatientDetails('expired')"},
+                {type:"supplies",icon:"package",label:"مخزون منخفض",value:lowStockData.length,onclick:"showSupplyDetails('low_stock')"},
+                {type:"supplies",icon:"x-circle",label:"منتهي الصلاحية",value:expiredSuppliesData.length,onclick:"showSupplyDetails('expired')"},
+                {type:"staff",icon:"briefcase",label:"إجمالي الموظفين",value:other_stats.total_staff,onclick:"showStaffDetails()"}
+            ];
+            
+            kpiContainer.innerHTML = "";
+            kpis.forEach(kpi => {
+                let cardContent = `<div class="kpi-icon"><i data-feather="${kpi.icon}"></i></div><div class="kpi-content"><div class="label">${kpi.label}</div><div class="value">${kpi.value.toLocaleString("ar-EG")}</div>`;
+                if (kpi.breakdown) {
+                    cardContent += `<div class="kpi-breakdown"><span>1: <strong>${kpi.breakdown["1"]}</strong></span><span>2: <strong>${kpi.breakdown["2"]}</strong></span><span>3: <strong>${kpi.breakdown["3"]}</strong></span><span>4: <strong>${kpi.breakdown["4"]}</strong></span></div>`;
+                } else if (kpi.prev != null) {
+                    const change = calculatePercentageChange(kpi.value, kpi.prev);
+                    cardContent += `<div class="kpi-comparison ${change.class}"><i data-feather="${change.icon}"></i><span class="percentage">${change.value}%</span><span> عن الفترة السابقة</span></div>`;
+                }
+                if (kpi.onclick) {
+                    cardContent += `<div class="kpi-footer"><button onclick="${kpi.onclick}" class="details-btn">استعراض التفاصيل →</button></div>`;
+                }
+                cardContent += `</div>`;
+                const card = document.createElement('div');
+                card.className = `kpi-card ${kpi.type}`;
+                card.innerHTML = cardContent;
+                kpiContainer.appendChild(card);
+            });
+
+            // --- قسم التنبيهات (الكود المصحح) ---
+            attentionList.innerHTML = "";
+            let alertsFound = false;
+			 if (criticalLabsData && criticalLabsData.length > 0) {
+            alertsFound = true;
+            criticalLabsData.forEach(alert => {
+                attentionList.innerHTML += `
+                    <li class="alert-type-expired">
+                        <div class="alert-icon"><i data-feather="thermometer"></i></div>
+                        <div>
+                            <div class="alert-text">نتيجة حرجة لـ<strong>${alert.patient_name}</strong></div>
+                            <div class="alert-details">${alert.test_name}: ${alert.result_value} ${alert.unit || ''} (بتاريخ: ${alert.result_date})</div>
+                        </div>
+                    </li>`;
+            });
+        }
+
+            if (expiringData.data && expiringData.data.length > 0) {
+                alertsFound = true;
+                expiringData.data.forEach(patient => {
+                    attentionList.innerHTML += `<li class="alert-type-expiring"><div class="alert-icon"><i data-feather="user-check"></i></div><div><div class="alert-text">إحالة <strong>${patient.name}</strong> قاربت على الانتهاء.</div><div class="alert-details">تاريخ الانتهاء: ${patient.referral_expiry}</div></div></li>`;
+                });
+            }
+            if (lowStockData && lowStockData.length > 0) {
+                alertsFound = true;
+                lowStockData.forEach(supply => {
+                    attentionList.innerHTML += `<li class="alert-type-low_stock"><div class="alert-icon"><i data-feather="package"></i></div><div><div class="alert-text">مخزون <strong>${supply.name}</strong> منخفض.</div><div class="alert-details">الكمية المتبقية: ${supply.quantity}</div></div></li>`;
+                });
+            }
+            if (expiredSuppliesData && expiredSuppliesData.length > 0) {
+                alertsFound = true;
+                expiredSuppliesData.forEach(supply => { // التصحيح هنا: استخدام متغير 'supply'
+                    attentionList.innerHTML += `<li class="alert-type-expired"><div class="alert-icon"><i data-feather="x-circle"></i></div><div><div class="alert-text">صلاحية <strong>${supply.name}</strong> منتهية.</div><div class="alert-details">تاريخ الانتهاء: ${supply.expiry_date}</div></div></li>`;
+                });
+            }
+            if (!alertsFound) {
+                attentionList.innerHTML = '<li class="no-alerts">لا توجد تنبيهات عاجلة حالياً.</li>';
+            }
+            
+            feather.replace();
+
+        } catch(err) {
+            console.error("فشل تحميل الداشبورد:", err);
+            kpiContainer.innerHTML = `<div class="kpi-card"><p style="color:red; text-align:center;">فشل تحميل البيانات: ${err.message}</p></div>`;
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        Promise.all([
+            fetch('includes/header.html').then(res => res.text()),
+            fetch('includes/footer.html').then(res => res.text())
+        ]).then(([headerHtml, footerHtml]) => {
+            const headerPlaceholder = document.getElementById('header-placeholder');
+            if(headerPlaceholder) {
+                headerPlaceholder.innerHTML = headerHtml;
+                initializeHeader(); // استدعاء دالة تهيئة الهيدر بعد حقنه في الصفحة
+            }
+            if(document.getElementById('footer-placeholder')) document.getElementById('footer-placeholder').innerHTML = footerHtml;
+            loadDashboard();
+        });
+        window.onclick = (event) => { if (event.target == document.getElementById('details-modal')) closeDetailsModal(); };
+    });
+</script>
+
+</body>
+</html>

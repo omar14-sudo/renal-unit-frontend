@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>التقرير اليومي للتشغيل</title>
+    <script src="vendor/feather.min.js"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .widget { background-color: var(--card-bg); border-radius: var(--border-radius-medium); padding: 25px 30px; box-shadow: var(--shadow-light); margin-bottom: 25px; }
+        .widget-header { display: flex; align-items: center; gap: 12px; margin-bottom: 25px; padding-bottom: 15px; border-bottom: 1px solid var(--border-color); }
+        .widget-header h3 { margin: 0; font-size: 20px; color: var(--primary-color); }
+        .filter-bar { display: flex; gap: 15px; align-items: center; margin-bottom: 20px; }
+        #report-display { display: none; }
+        .report-section { margin-bottom: 30px; }
+        .report-section h4 { color: var(--primary-dark); font-size: 18px; border-bottom: 2px solid var(--primary-color); padding-bottom: 10px; margin-bottom: 15px; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 20px; }
+        .kpi-item { background-color: var(--bg-color); padding: 15px; border-radius: var(--border-radius-small); text-align: center; border-left: 4px solid var(--primary-color); }
+        .kpi-item .label { font-size: 14px; color: var(--text-muted); margin-bottom: 8px; }
+        .kpi-item .value input { font-size: 24px; font-weight: 700; color: var(--text-color); text-align: center; border: 1px solid var(--border-color); background-color: var(--card-bg); width: 100%; }
+        .table-container { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        table th, table td { padding: 12px 15px; text-align: right; border: 1px solid var(--border-color); }
+        table th { background-color: var(--primary-light); }
+        table input[type="number"] { width: 80px; padding: 5px; text-align: center; border: 1px solid #ccc; border-radius: 4px; }
+        .notes-section textarea { width: 100%; min-height: 100px; }
+    </style>
+</head>
+<body>
+    <header class="main-header" id="header-placeholder"></header>
+    <main class="main-content">
+        <div class="container">
+            <div class="page-header"><h1>التقرير اليومي للتشغيل</h1></div>
+
+            <div class="widget">
+                <div class="filter-bar">
+                    <label for="reportDate" style="font-weight: 500;">اختر تاريخ التقرير:</label>
+                    <input type="date" id="reportDate" class="form-control">
+                    <button id="generate-btn" class="btn btn-primary"><i data-feather="bar-chart-2"></i> تحضير التقرير</button>
+                    <button id="view-confirmed-btn" class="btn btn-secondary"><i data-feather="eye"></i> عرض التقرير المعتمد</button>
+                </div>
+                <div id="loading-indicator" style="text-align: center; padding: 20px; display: none;">جاري تحضير البيانات...</div>
+                <div id="report-message" style="text-align: center; padding: 20px; color: var(--text-muted);"></div>
+            </div>
+
+            <div id="report-display" class="widget">
+                <form id="report-form">
+                    <div class="report-section">
+                        <h4>ملخص الجلسات الإجمالي</h4>
+                        <div id="total-sessions-summary" class="kpi-grid"></div>
+                    </div>
+                    <div class="report-section">
+                        <h4>تفاصيل الوحدات الداخلية</h4>
+                        <div class="table-container">
+                            <table id="units-table">
+                                <thead><tr></tr></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="report-section notes-section">
+                        <h4>ملاحظات إضافية على اليوم</h4>
+                        <textarea id="manual_notes" class="form-control" placeholder="أدخل أي ملاحظات هامة هنا..."></textarea>
+                    </div>
+                    <button id="confirm-btn" type="submit" class="btn btn-success" style="width: 100%; padding: 15px; font-size: 18px;"><i data-feather="check-circle"></i> اعتماد وحفظ التقرير</button>
+                </form>
+            </div>
+        </div>
+    </main>
+    <footer class="main-footer" id="footer-placeholder"></footer>
+    <div id="toast" class="toast"></div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        Promise.all([ fetch('includes/header.html').then(res => res.text()), fetch('includes/footer.html').then(res => res.text()) ])
+            .then(([headerHtml, footerHtml]) => {
+                document.getElementById('header-placeholder').innerHTML = headerHtml;
+                document.getElementById('footer-placeholder').innerHTML = footerHtml;
+                feather.replace();
+            });
+
+        const reportDateInput = document.getElementById('reportDate');
+        reportDateInput.value = new Date().toISOString().split('T')[0];
+
+        document.getElementById('generate-btn').addEventListener('click', generateReport);
+        document.getElementById('view-confirmed-btn').addEventListener('click', viewConfirmedReport);
+        document.getElementById('report-form').addEventListener('submit', confirmReport);
+    });
+
+    function showToast(message, isError = false) {
+        const toastDiv = document.getElementById("toast");
+        toastDiv.textContent = message;
+        toastDiv.style.backgroundColor = isError ? "var(--danger-color)" : "var(--success-color)";
+        toastDiv.classList.add('show');
+        setTimeout(() => { toastDiv.classList.remove('show'); }, 3000);
+    }
+
+    async function generateReport() {
+        const date = document.getElementById('reportDate').value;
+        if (!date) { showToast('الرجاء اختيار تاريخ.', true); return; }
+
+        document.getElementById('loading-indicator').style.display = 'block';
+        document.getElementById('report-display').style.display = 'none';
+        document.getElementById('report-message').textContent = '';
+
+        try {
+            const res = await fetch(`/api/reports/generate?date=${date}`);
+            if (!res.ok) throw new Error((await res.json()).error);
+            const data = await res.json();
+            renderReport(data);
+        } catch (err) {
+            document.getElementById('report-message').textContent = `فشل تحضير التقرير: ${err.message}`;
+            showToast(`فشل تحضير التقرير: ${err.message}`, true);
+        } finally {
+            document.getElementById('loading-indicator').style.display = 'none';
+        }
+    }
+
+    async function viewConfirmedReport() {
+        const date = document.getElementById('reportDate').value;
+        if (!date) { showToast('الرجاء اختيار تاريخ.', true); return; }
+
+        document.getElementById('loading-indicator').style.display = 'block';
+        document.getElementById('report-display').style.display = 'none';
+        document.getElementById('report-message').textContent = '';
+
+        try {
+            const res = await fetch(`/api/reports?date=${date}`);
+            if (res.status === 404) {
+                 document.getElementById('report-message').textContent = 'لا يوجد تقرير معتمد ومحفوظ لهذا اليوم.';
+                 return;
+            }
+            if (!res.ok) throw new Error((await res.json()).error);
+            const savedReport = await res.json();
+            renderReport(savedReport.final_data);
+            showToast('تم عرض التقرير المعتمد لهذا اليوم.');
+        } catch (err) {
+            document.getElementById('report-message').textContent = `فشل عرض التقرير: ${err.message}`;
+            showToast(`فشل عرض التقرير: ${err.message}`, true);
+        } finally {
+            document.getElementById('loading-indicator').style.display = 'none';
+        }
+    }
+
+    function renderReport(data) {
+        const summaryContainer = document.getElementById('total-sessions-summary');
+        summaryContainer.innerHTML = `
+            <div class="kpi-item"><div class="label">إجمالي الجلسات</div><div class="value"><input type="number" id="total_sessions" class="form-control" value="${data.totalSessions.total}" readonly style="background-color: #e9ecef;"></div></div>
+            <div class="kpi-item"><div class="label">جلسات سلبية</div><div class="value"><input type="number" id="sessions_negative" class="form-control session-part" value="${data.totalSessions.negative}"></div></div>
+            <div class="kpi-item"><div class="label">إيجابي B</div><div class="value"><input type="number" id="sessions_positive_b" class="form-control session-part" value="${data.totalSessions.positive_b}"></div></div>
+            <div class="kpi-item"><div class="label">إيجابي C</div><div class="value"><input type="number" id="sessions_positive_c" class="form-control session-part" value="${data.totalSessions.positive_c}"></div></div>
+            <div class="kpi-item"><div class="label">الجراي زون</div><div class="value"><input type="number" id="sessions_grey_zone" class="form-control session-part" value="${data.totalSessions.grey_zone || 0}"></div></div>
+            <div class="kpi-item" style="border-left-color: var(--warning-color);"><div class="label">جلسات بنقل دم</div><div class="value"><input type="number" id="blood_transfusion_sessions" class="form-control" value="${data.bloodTransfusionSessions || 0}"></div></div>
+            <div class="kpi-item" style="border-left-color: var(--info-color);"><div class="label">جلسات فصل بلازما</div><div class="value"><input type="number" id="plasma_separation_sessions" class="form-control" value="${data.plasmaSeparationSessions || 0}"></div></div>
+        `;
+
+        const tableHead = document.querySelector('#units-table thead tr');
+        tableHead.innerHTML = `<th>الوحدة</th><th>عدد المرضى</th><th>عدد الماكينات</th><th>إجمالي الجلسات</th><th>سلبي</th><th>إيجابي B</th><th>إيجابي C</th><th>الجراي زون</th>`;
+
+        const tableBody = document.querySelector('#units-table tbody');
+        tableBody.innerHTML = '';
+        Object.keys(data.unitDetails).forEach(unitName => {
+            const unit = data.unitDetails[unitName];
+            const row = document.createElement('tr');
+            row.dataset.unitName = unitName;
+            row.innerHTML = `
+                <td>${unitName}</td>
+                <td><input type="number" class="form-control" value="${unit.patient_count}"></td>
+                <td><input type="number" class="form-control" value="${unit.machine_count}"></td>
+                <td><input type="number" class="form-control" value="${unit.sessions.total}" readonly style="background-color: #e9ecef;"></td>
+                <td><input type="number" class="form-control unit-session-part" value="${unit.sessions.negative}"></td>
+                <td><input type="number" class="form-control unit-session-part" value="${unit.sessions.positive_b}"></td>
+                <td><input type="number" class="form-control unit-session-part" value="${unit.sessions.positive_c}"></td>
+                <td><input type="number" class="form-control unit-session-part" value="${unit.sessions.grey_zone || 0}"></td>
+            `;
+            tableBody.appendChild(row);
+        });
+        
+        document.getElementById('manual_notes').value = data.manual_notes || '';
+        document.getElementById('report-display').style.display = 'block';
+        addCalculationListeners();
+    }
+
+    function addCalculationListeners() {
+        document.querySelectorAll('.session-part').forEach(input => {
+            input.addEventListener('input', () => {
+                let total = 0;
+                document.querySelectorAll('.session-part').forEach(part => {
+                    total += parseInt(part.value) || 0;
+                });
+                document.getElementById('total_sessions').value = total;
+            });
+        });
+
+        document.querySelectorAll('#units-table tbody tr').forEach(row => {
+            row.querySelectorAll('.unit-session-part').forEach(input => {
+                input.addEventListener('input', () => {
+                    let unitTotal = 0;
+                    row.querySelectorAll('.unit-session-part').forEach(part => {
+                        unitTotal += parseInt(part.value) || 0;
+                    });
+                    row.cells[3].querySelector('input').value = unitTotal;
+                });
+            });
+        });
+    }
+    
+    async function confirmReport(event) {
+        event.preventDefault();
+        
+        const dataToConfirm = {
+            reportDate: document.getElementById('reportDate').value,
+            totalSessions: {
+                total: parseInt(document.getElementById('total_sessions').value) || 0,
+                negative: parseInt(document.getElementById('sessions_negative').value) || 0,
+                positive_b: parseInt(document.getElementById('sessions_positive_b').value) || 0,
+                positive_c: parseInt(document.getElementById('sessions_positive_c').value) || 0,
+                grey_zone: parseInt(document.getElementById('sessions_grey_zone').value) || 0
+            },
+            bloodTransfusionSessions: parseInt(document.getElementById('blood_transfusion_sessions').value) || 0,
+            plasmaSeparationSessions: parseInt(document.getElementById('plasma_separation_sessions').value) || 0,
+            unitDetails: {},
+            manual_notes: document.getElementById('manual_notes').value
+        };
+
+        document.querySelectorAll('#units-table tbody tr').forEach(row => {
+            const unitName = row.dataset.unitName;
+            const inputs = row.querySelectorAll('input');
+            dataToConfirm.unitDetails[unitName] = {
+                patient_count: parseInt(inputs[0].value) || 0,
+                machine_count: parseInt(inputs[1].value) || 0,
+                sessions: {
+                    total: parseInt(inputs[2].value) || 0,
+                    negative: parseInt(inputs[3].value) || 0,
+                    positive_b: parseInt(inputs[4].value) || 0,
+                    positive_c: parseInt(inputs[5].value) || 0,
+                    grey_zone: parseInt(inputs[6].value) || 0,
+                }
+            };
+        });
+
+        try {
+            const res = await fetch('/api/reports/confirm', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    report_date: dataToConfirm.reportDate,
+                    final_data: dataToConfirm
+                })
+            });
+            if (!res.ok) throw new Error((await res.json()).error);
+            showToast('✅ تم اعتماد وحفظ التقرير بنجاح!');
+            document.getElementById('report-display').style.display = 'none';
+        } catch (err) {
+            showToast(`فشل اعتماد التقرير: ${err.message}`, true);
+        }
+    }
+</script>
+</body>
+</html>

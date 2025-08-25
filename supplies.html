@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>إدارة المخزون والمستلزمات</title>
+    <script src="vendor/feather.min.js"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .page-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 25px; padding-bottom: 20px; border-bottom: 1px solid var(--border-color); gap: 15px; }
+        .page-header h1 { font-size: 26px; margin: 0; }
+        .header-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+        .filter-bar { background-color: var(--card-bg); border-radius: var(--border-radius); padding: 20px; margin-bottom: 25px; box-shadow: var(--shadow); display: flex; gap: 15px; }
+        .filter-bar input, .filter-bar select { padding: 10px; border: 1px solid var(--border-color); border-radius: .5rem; flex-grow: 1; }
+        .table-container { overflow-x: auto; background-color: var(--card-bg); border-radius: var(--border-radius); box-shadow: var(--shadow); margin-bottom: 25px; }
+        .styled-table { width: 100%; border-collapse: collapse; }
+        .styled-table th, .styled-table td { padding: 12px 15px; text-align: right; border-bottom: 1px solid var(--border-color); }
+        .styled-table tbody tr:hover { background-color: var(--primary-light); }
+        .danger-text { color: var(--danger-color); font-weight: bold; }
+        .warning-text { color: var(--warning-color); font-weight: bold; }
+    </style>
+</head>
+<body>
+    <header class="main-header" id="header-placeholder"></header>
+    <div class="container">
+        <div class="page-header">
+            <h1><i data-feather="archive"></i> المخزن والمستلزمات</h1>
+            <div class="header-actions">
+                <a href="suppliers.html" class="btn btn-secondary"><i data-feather="truck"></i> الموردين</a>
+                <a href="purchase-orders.html" class="btn btn-secondary"><i data-feather="shopping-cart"></i> أوامر الشراء</a>
+                <button class="btn btn-primary" onclick="openModal()"><i data-feather="plus"></i> إضافة مستلزم</button>
+            </div>
+        </div>
+        <div class="filter-bar">
+            <input type="text" id="searchInput" placeholder="ابحث باسم المستلزم أو النوع...">
+            <select id="statusFilter">
+                <option value="">كل الحالات</option>
+                <option value="low_stock">مخزون منخفض</option>
+                <option value="expired">منتهي الصلاحية</option>
+            </select>
+        </div>
+        <div class="table-container">
+            <table class="styled-table">
+                <thead><tr><th>اسم المستلزم</th><th>النوع</th><th>الكمية المتاحة</th><th>تاريخ الصلاحية</th><th>إجراءات</th></tr></thead>
+                <tbody id="suppliesTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+    <div class="modal" id="main-modal"></div>
+    <div id="toast" class="toast"></div>
+    <footer class="main-footer" id="footer-placeholder"></footer>
+
+<script>
+    const modal = document.getElementById('main-modal');
+
+    document.addEventListener('DOMContentLoaded', () => {
+        Promise.all([fetch('includes/header.html').then(r=>r.text()), fetch('includes/footer.html').then(r=>r.text())])
+        .then(([h, f]) => {
+            document.getElementById('header-placeholder').innerHTML = h;
+            document.getElementById('footer-placeholder').innerHTML = f;
+            if (window.initializeHeader) initializeHeader(); else if(typeof feather !== 'undefined') feather.replace();
+        });
+        loadSupplies();
+        document.getElementById('searchInput').addEventListener('input', loadSupplies);
+        document.getElementById('statusFilter').addEventListener('change', loadSupplies);
+        window.onclick = (event) => { if (event.target === modal) closeModal(); };
+    });
+
+    async function loadSupplies() {
+        const search = document.getElementById('searchInput').value;
+        const status = document.getElementById('statusFilter').value;
+        const res = await fetch(`/api/supplies?search=${search}&status=${status}`);
+        const supplies = await res.json();
+        const tableBody = document.getElementById('suppliesTableBody');
+        tableBody.innerHTML = '';
+        if (supplies.length === 0) {
+            tableBody.innerHTML = '<tr><td colspan="5" style="text-align:center;">لا توجد مستلزمات تطابق البحث.</td></tr>';
+            return;
+        }
+        supplies.forEach(s => {
+            let expiryClass = '';
+            if (s.expiry_date) {
+                const diff = new Date(s.expiry_date) - new Date();
+                if (diff < 0) expiryClass = 'danger-text';
+                else if (diff < 30 * 24 * 60 * 60 * 1000) expiryClass = 'warning-text';
+            }
+            tableBody.innerHTML += `
+                <tr>
+                    <td>${s.name}</td>
+                    <td>${s.type}</td>
+                    <td><strong>${s.quantity}</strong></td>
+                    <td class="${expiryClass}">${s.expiry_date || '-'}</td>
+                    <td>
+                        <button class="btn-icon" title="تسجيل استخدام" onclick='openLogUsageModal(${s.id}, "${s.name}", ${s.quantity})'><i data-feather="arrow-down-circle"></i></button>
+                        <button class="btn-icon" title="تعديل الكمية" onclick='openAdjustModal(${s.id}, "${s.name}")'><i data-feather="plus-circle"></i></button>
+                        <button class="btn-icon" title="تعديل البيانات" onclick='openModal(${JSON.stringify(s)})'><i data-feather="edit"></i></button>
+                        <button class="btn-icon danger" title="حذف" onclick='deleteSupply(${s.id}, "${s.name}")'><i data-feather="trash-2"></i></button>
+                    </td>
+                </tr>`;
+        });
+        feather.replace();
+    }
+
+    function openModal(supply = null) {
+        const isEdit = supply !== null;
+        modal.innerHTML = `
+            <div class="modal-content" style="max-width: 500px;">
+                <div class="modal-header"><h2>${isEdit ? 'تعديل مستلزم' : 'إضافة مستلزم جديد'}</h2><button class="close-btn" onclick="closeModal()">&times;</button></div>
+                <form id="supplyForm">
+                    <div class="form-group"><label for="name">اسم المستلزم*</label><input type="text" id="name" value="${isEdit ? supply.name : ''}" required></div>
+                    <div class="form-group"><label for="type">النوع*</label><input type="text" id="type" value="${isEdit ? supply.type : ''}" required></div>
+                    <div class="form-group"><label for="quantity">الكمية الأولية</label><input type="number" id="quantity" value="${isEdit ? supply.quantity : '0'}" ${isEdit ? 'readonly' : ''}></div>
+                    <div class="form-group"><label for="expiry_date">تاريخ الصلاحية</label><input type="date" id="expiry_date" value="${isEdit ? supply.expiry_date : ''}"></div>
+                    <button type="submit" class="btn btn-primary">${isEdit ? 'حفظ التعديلات' : 'إضافة المستلزم'}</button>
+                </form>
+            </div>`;
+        modal.classList.add('show');
+        document.getElementById('supplyForm').addEventListener('submit', (e) => handleSubmit(e, supply ? supply.id : null));
+    }
+
+    async function handleSubmit(e, id) {
+        e.preventDefault();
+        const isEdit = id !== null;
+        const data = {
+            name: document.getElementById('name').value,
+            type: document.getElementById('type').value,
+            expiry_date: document.getElementById('expiry_date').value
+        };
+        if (!isEdit) {
+            data.quantity = document.getElementById('quantity').value;
+        }
+        const url = isEdit ? `/api/supplies/${id}` : '/api/supplies';
+        const method = isEdit ? 'PUT' : 'POST';
+        try {
+            const res = await fetch(url, { method: method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data) });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.error);
+            showToast(result.message);
+            closeModal();
+            loadSupplies();
+        } catch (error) { showToast(`فشل: ${error.message}`, true); }
+    }
+
+    function openAdjustModal(id, name) {
+        modal.innerHTML = `<div class="modal-content" style="max-width: 500px;"><div class="modal-header"><h2>تعديل كمية: ${name}</h2><button class="close-btn" onclick="closeModal()">&times;</button></div><form id="adjustForm"><div class="form-group"><label for="change_amount">الكمية المراد إضافتها أو سحبها</label><input type="number" id="change_amount" required><small>استخدم قيمة موجبة للإضافة وقيمة سالبة للسحب.</small></div><div class="form-group"><label for="notes">ملاحظات</label><textarea id="notes" rows="3"></textarea></div><button type="submit" class="btn btn-primary">حفظ التعديل</button></form></div>`;
+        modal.classList.add('show');
+        document.getElementById('adjustForm').addEventListener('submit', (e) => handleAdjustSubmit(e, id));
+    }
+
+    async function handleAdjustSubmit(e, id) {
+        e.preventDefault();
+        const data = { change_amount: document.getElementById('change_amount').value, notes: document.getElementById('notes').value };
+        try {
+            const res = await fetch(`/api/supplies/adjust/${id}`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data) });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.error);
+            showToast(result.message);
+            closeModal();
+            loadSupplies();
+        } catch (error) { showToast(`فشل: ${error.message}`, true); }
+    }
+
+    function openLogUsageModal(supplyId, supplyName, currentQuantity) {
+        const modalContent = `
+            <div class="modal-header"><h2>تسجيل استخدام: ${supplyName}</h2><button class="close-btn" onclick="closeModal()">&times;</button></div>
+            <p>الكمية المتاحة حالياً: <strong>${currentQuantity}</strong></p>
+            <form id="logUsageForm">
+                <div class="form-group"><label for="quantity_used">الكمية المستخدمة*</label><input type="number" id="quantity_used" min="1" max="${currentQuantity}" required></div>
+                <div class="form-group"><label for="usage_notes">ملاحظات (اختياري)</label><textarea id="usage_notes" rows="3" placeholder="مثال: استخدام في جلسة طارئة..."></textarea></div>
+                <button type="submit" class="btn btn-primary">تسجيل الاستخدام</button>
+            </form>`;
+        modal.innerHTML = `<div class="modal-content" style="max-width: 500px;">${modalContent}</div>`;
+        modal.classList.add('show');
+        document.getElementById('logUsageForm').addEventListener('submit', (e) => handleLogUsageSubmit(e, supplyId));
+    }
+
+    async function handleLogUsageSubmit(e, supplyId) {
+        e.preventDefault();
+        const data = { quantity_used: document.getElementById('quantity_used').value, notes: document.getElementById('usage_notes').value };
+        try {
+            const res = await fetch(`/api/supplies/log-usage/${supplyId}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.error);
+            showToast(result.message);
+            closeModal();
+            loadSupplies();
+        } catch (error) { showToast(`فشل: ${error.message}`, true); }
+    }
+
+    async function deleteSupply(id, name) {
+        if (!confirm(`هل أنت متأكد من حذف المستلزم "${name}"؟`)) return;
+        try {
+            const res = await fetch(`/api/supplies/${id}`, { method: 'DELETE' });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.error);
+            showToast(result.message);
+            loadSupplies();
+        } catch (error) { showToast(`فشل الحذف: ${error.message}`, true); }
+    }
+    
+    function closeModal() { modal.classList.remove('show'); modal.innerHTML = ''; }
+    function showToast(m, e=false) { const t=document.getElementById("toast");t.textContent=m;t.className=`toast show ${e?"error":""}`;setTimeout(()=>{t.className=t.className.replace("show","")},3e3); }
+</script>
+</body>
+</html>

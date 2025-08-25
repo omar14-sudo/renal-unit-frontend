@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>إدارة أوامر الشراء</title>
+    <script src="vendor/feather.min.js"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .table-container { overflow-x: auto; }
+        .styled-table { width: 100%; border-collapse: collapse; }
+        .styled-table th, .styled-table td { padding: 12px 15px; text-align: right; border-bottom: 1px solid var(--border-color); }
+        .styled-table tbody tr:hover { background-color: var(--primary-light); }
+        .status-badge { padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; color: white; text-transform: capitalize; }
+        .status-Pending { background-color: #f39c12; }
+        .status-Completed { background-color: #2ecc71; }
+        .status-Cancelled { background-color: #e74c3c; }
+        .items-table { margin-top: 15px; width:100%; border-collapse:collapse; }
+        .items-table th, .items-table td { background: #f8f8f8; padding: 8px; border: 1px solid #ddd; text-align: center; }
+        .items-table th:first-child, .items-table td:first-child { text-align: right; }
+    </style>
+</head>
+<body>
+    <header class="main-header" id="header-placeholder"></header>
+    <div class="container">
+        <div class="page-header">
+            <h1><i data-feather="shopping-cart"></i> إدارة أوامر الشراء</h1>
+            <button class="btn btn-primary" onclick="openNewPOModal()"><i data-feather="plus"></i> أمر شراء جديد</button>
+        </div>
+        <div class="table-container">
+            <table class="styled-table">
+                <thead><tr><th>رقم الطلب</th><th>المورد</th><th>تاريخ الطلب</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+                <tbody id="poTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+    <div class="modal" id="main-modal"></div>
+    <div id="toast" class="toast"></div>
+    <footer class="main-footer" id="footer-placeholder"></footer>
+<script>
+    const modal = document.getElementById('main-modal');
+    let allSuppliers = [];
+    let allSupplies = [];
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        Promise.all([fetch('includes/header.html').then(r=>r.text()), fetch('includes/footer.html').then(r=>r.text())])
+        .then(([h, f]) => {
+            document.getElementById('header-placeholder').innerHTML = h;
+            document.getElementById('footer-placeholder').innerHTML = f;
+            if (window.initializeHeader) initializeHeader(); else if(typeof feather !== 'undefined') feather.replace();
+        });
+        
+        await fetchInitialData();
+        loadPurchaseOrders();
+
+        window.onclick = (event) => { if (event.target === modal) closeModal(); };
+    });
+
+    async function fetchInitialData() {
+        try {
+            const [suppliersRes, suppliesRes] = await Promise.all([
+                fetch('/api/suppliers', { cache: 'no-cache' }),
+                fetch('/api/supplies', { cache: 'no-cache' })
+            ]);
+            allSuppliers = await suppliersRes.json();
+            allSupplies = await suppliesRes.json();
+        } catch (err) {
+            showToast('فشل تحميل البيانات الأولية (الموردين والمستلزمات).', true);
+        }
+    }
+
+    async function loadPurchaseOrders() {
+        const tableBody = document.getElementById('poTableBody');
+        tableBody.innerHTML = '<tr><td colspan="5" style="text-align:center;">جاري تحميل القائمة...</td></tr>';
+        try {
+            const res = await fetch('/api/purchase-orders', { cache: 'no-cache' });
+            if (!res.ok) throw new Error('فشل في الاتصال بالخادم لتحديث القائمة.');
+            const orders = await res.json();
+
+            tableBody.innerHTML = '';
+            if (orders.length === 0) {
+                tableBody.innerHTML = '<tr><td colspan="5" style="text-align:center;">لا توجد أوامر شراء حالياً.</td></tr>';
+                return;
+            }
+            orders.forEach(o => {
+                tableBody.innerHTML += `
+                    <tr>
+                        <td>PO-${o.id}</td>
+                        <td>${o.supplier_name}</td>
+                        <td>${new Date(o.order_date).toLocaleDateString('ar-EG')}</td>
+                        <td><span class="status-badge status-${o.status}">${o.status}</span></td>
+                        <td><button class="btn-icon" onclick="openPODetailsModal(${o.id})"><i data-feather="eye"></i></button></td>
+                    </tr>`;
+            });
+            feather.replace();
+        } catch (error) {
+            tableBody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:red;">خطأ في تحديث القائمة: ${error.message}</td></tr>`;
+        }
+    }
+    
+    // --- دالة عرض تفاصيل أمر الشراء (مصححة) ---
+    async function openPODetailsModal(orderId) {
+        showModal('<p>جاري تحميل التفاصيل...</p>'); // عرض رسالة التحميل
+        try {
+            const res = await fetch(`/api/purchase-orders/${orderId}`);
+            if (!res.ok) {
+                const errData = await res.json();
+                throw new Error(errData.error);
+            }
+            const data = await res.json();
+            
+            const { details, items } = data;
+            const itemsHtml = items.map(item => `<tr><td>${item.supply_name}</td><td>${item.quantity_ordered}</td><td>${item.unit_price.toFixed(2)}</td></tr>`).join('') || '<tr><td colspan="3" style="text-align:center;">لا توجد أصناف</td></tr>';
+            
+            const modalContent = `
+                <div class="modal-header">
+                    <h2>تفاصيل أمر الشراء رقم PO-${details.id}</h2>
+                    <button class="close-btn" onclick="closeModal()">&times;</button>
+                </div>
+                <p><strong>المورد:</strong> ${details.supplier_name}</p>
+                <p><strong>تاريخ الطلب:</strong> ${new Date(details.order_date).toLocaleDateString('ar-EG')}</p>
+                <p><strong>الحالة:</strong> <span class="status-badge status-${details.status}">${details.status}</span></p>
+                <hr>
+                <h4>الأصناف المطلوبة:</h4>
+                <table class="items-table">
+                    <thead><tr><th>الصنف</th><th>الكمية المطلوبة</th><th>سعر الوحدة</th></tr></thead>
+                    <tbody>${itemsHtml}</tbody>
+                </table>
+                <p><strong>ملاحظات:</strong> ${details.notes || 'لا يوجد'}</p>
+                <div class="modal-footer" style="text-align: left; margin-top: 20px;">
+                    ${details.status === 'Pending' ? `<button class="btn btn-success" onclick="completePurchaseOrder(${details.id})"><i data-feather="check-circle"></i> تأكيد الاستلام وتحديث المخزون</button>` : ''}
+                </div>
+            `;
+            showModal(modalContent); // عرض المحتوى الكامل
+            feather.replace(); // تفعيل الأيقونات
+        } catch(error) {
+            showToast(`فشل عرض التفاصيل: ${error.message}`, true);
+            closeModal();
+        }
+    }
+
+    // --- دالة فتح نافذة إضافة أمر شراء جديد (مصححة) ---
+    function openNewPOModal() {
+        if (allSuppliers.length === 0) {
+            showToast('خطأ: يجب عليك إضافة مورد واحد على الأقل قبل إنشاء أمر شراء.', true); return;
+        }
+        if (allSupplies.length === 0) {
+            showToast('خطأ: يجب عليك إضافة مستلزم واحد على الأقل في المخزن.', true); return;
+        }
+        const supplierOptions = allSuppliers.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+        const modalContent = `
+            <div class="modal-header"><h2>إنشاء أمر شراء جديد</h2><button class="close-btn" onclick="closeModal()">&times;</button></div>
+            <form id="poForm">
+                <div class="form-grid"><div class="form-group"><label for="supplier_id">المورد*</label><select id="supplier_id" required>${supplierOptions}</select></div><div class="form-group"><label for="order_date">تاريخ الطلب*</label><input type="date" id="order_date" required></div><div class="form-group"><label for="expected_delivery_date">تاريخ التسليم المتوقع</label><input type="date" id="expected_delivery_date"></div></div>
+                <hr><h4>الأصناف المطلوبة</h4><div id="items-container"></div>
+                <button type="button" class="btn btn-secondary" onclick="addPOItem()">+ إضافة صنف</button><hr>
+                <div class="form-group full-width"><label for="notes">ملاحظات</label><textarea id="notes" rows="3"></textarea></div>
+                <button type="submit" class="btn btn-primary">إنشاء أمر الشراء</button>
+            </form>`;
+        showModal(modalContent); // استخدام الدالة المساعدة لعرض المودال
+        addPOItem();
+        document.getElementById('poForm').addEventListener('submit', handlePOSubmit);
+    }
+    
+    // --- دوال مساعدة وباقي الدوال ---
+    // استبدل الدالة القديمة بالكامل بهذه النسخة المحدثة
+async function completePurchaseOrder(orderId) {
+    console.log(`بدء عملية إكمال الطلب رقم: ${orderId}`);
+    
+    // الخطوة الأولى: التأكد من موافقة المستخدم
+    if (!confirm('هل أنت متأكد من استلام هذا الطلب؟ سيتم إضافة الكميات إلى المخزون ولا يمكن التراجع عن هذه العملية.')) {
+        console.log("ألغى المستخدم العملية.");
+        showToast('تم إلغاء العملية.'); // إعطاء رسالة للمستخدم أنه ألغى
+        return;
+    }
+    
+    // الخطوة الثانية: إظهار رسالة "جاري العمل"
+    showToast('جاري تحديث المخزون...');
+    
+    try {
+        console.log(`إرسال طلب PUT إلى الخادم لإكمال الطلب ${orderId}...`);
+        
+        // الخطوة الثالثة: إرسال الطلب للخادم
+        const res = await fetch(`/api/purchase-orders/${orderId}/complete`, { 
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' }
+        });
+
+        const result = await res.json();
+        console.log('تم استلام رد من الخادم:', res.status, result);
+
+        // الخطوة الرابعة: التحقق من نجاح العملية
+        if (!res.ok) {
+            // إذا فشلت العملية، ارمي خطأ مع الرسالة القادمة من الخادم
+            throw new Error(result.error || `خطأ من الخادم برمز ${res.status}`);
+        }
+        
+        // الخطوة الخامسة: إظهار رسالة النجاح وتحديث الواجهة
+        showToast(result.message);
+        closeModal();
+        loadPurchaseOrders(); // إعادة تحميل قائمة أوامر الشراء
+
+    } catch (error) {
+        // في حالة حدوث أي خطأ في أي خطوة، سيتم عرضه هنا
+        console.error('حدث خطأ فادح في دالة completePurchaseOrder:', error);
+        showToast(`فشل: ${error.message}`, true);
+    }
+}
+    function addPOItem() {
+        const supplyOptions = allSupplies.map(s => `<option value="${s.id}">${s.name} (المتاح: ${s.quantity})</option>`).join('');
+        const itemDiv = document.createElement('div');
+        itemDiv.className = 'form-grid po-item';
+        itemDiv.style.marginBottom = '10px';
+        itemDiv.innerHTML = `<div class="form-group"><select class="supply_id" required>${supplyOptions}</select></div><div class="form-group"><input type="number" class="quantity_ordered" placeholder="الكمية المطلوبة" min="1" required></div><div class="form-group"><input type="number" step="0.01" class="unit_price" placeholder="سعر الوحدة"></div><button type="button" class="btn-icon danger" onclick="this.parentElement.remove()"><i data-feather="x"></i></button>`;
+        document.getElementById('items-container').appendChild(itemDiv);
+        feather.replace();
+    }
+
+    async function handlePOSubmit(e) {
+        e.preventDefault();
+        const items = [];
+        document.querySelectorAll('.po-item').forEach(item => {
+            items.push({
+                supply_id: item.querySelector('.supply_id').value,
+                quantity_ordered: parseInt(item.querySelector('.quantity_ordered').value),
+                unit_price: parseFloat(item.querySelector('.unit_price').value) || 0
+            });
+        });
+        const data = {
+            supplier_id: document.getElementById('supplier_id').value,
+            order_date: document.getElementById('order_date').value,
+            expected_delivery_date: document.getElementById('expected_delivery_date').value,
+            notes: document.getElementById('notes').value,
+            items: items
+        };
+        try {
+            const res = await fetch('/api/purchase-orders', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data) });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.error);
+            showToast(result.message);
+            closeModal();
+            loadPurchaseOrders();
+        } catch (error) {
+            showToast(`فشل: ${error.message}`, true);
+        }
+    }
+    
+    // --- دوال المودال المساعدة (محدثة) ---
+    function showModal(content) {
+        modal.innerHTML = `<div class="modal-content" style="max-width: 800px;">${content}</div>`;
+        modal.classList.add('show');
+    }
+    function closeModal() {
+        modal.classList.remove('show');
+        modal.innerHTML = '';
+    }
+    function showToast(m, e=false) { const t=document.getElementById("toast");t.textContent=m;t.className=`toast show ${e?"error":""}`;setTimeout(()=>{t.className=t.className.replace("show","")},3e3); }
+</script>
+</body>
+</html>

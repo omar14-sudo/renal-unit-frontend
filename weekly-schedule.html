@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>الجدول الأسبوعي للجلسات</title>
+    <script src="vendor/feather.min.js"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .page-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 15px; }
+        .page-title { margin: 0; }
+        .date-controls { display: flex; align-items: center; gap: 10px; }
+        .main-filters { display: flex; flex-wrap: wrap; gap: 20px; background: var(--card-bg); padding: 15px; border-radius: var(--border-radius); margin-bottom: 20px; }
+        .filter-group { display: flex; flex-direction: column; gap: 5px; }
+        .filter-group label { font-size: 13px; font-weight: 500; }
+        .filter-group select { padding: 8px; border-radius: 5px; border: 1px solid var(--border-color); min-width: 180px; }
+        .scheduler-container { display: grid; grid-template-columns: 3fr 1fr; gap: 20px; align-items: flex-start; }
+        .schedule-grid { flex-grow: 1; overflow-x: auto; background: var(--card-bg); padding: 15px; border-radius: var(--border-radius); }
+        .sidebar { width: 100%; background-color: var(--card-bg); padding: 15px; border-radius: var(--border-radius); box-shadow: var(--shadow); }
+        .sidebar h3 { margin-top: 0; }
+        .schedule-table { width: 100%; border-collapse: collapse; table-layout: fixed; min-width: 1400px; }
+        .schedule-table th, .schedule-table td { border: 1px solid var(--border-color); padding: 5px; text-align: center; vertical-align: top; }
+        .schedule-table thead th { background-color: #f8f9fa; padding: 10px 5px; position: sticky; top: 0; z-index: 1; }
+        .schedule-table tbody th { text-align: right; padding: 10px; background-color: #f8f9fa; position: sticky; right: 0; }
+        .schedule-table thead th:first-child { z-index: 2; right:0; }
+        .shift-slot { border-top: 1px dashed #eee; padding: 8px 4px; min-height: 45px; display: flex; flex-direction: column; justify-content: center; align-items: center; font-size: 12px; }
+        .shift-slot:first-child { border-top: none; }
+        .slot-available { background-color: #f9f9f9; cursor: pointer; transition: background-color 0.2s; }
+        .slot-available:hover { background-color: #e8f4ff; border: 1px solid var(--primary-color); }
+        .slot-booked { background-color: #d1ecf1; padding: 5px; border-radius: 4px; position: relative; }
+        .slot-booked .patient-name { font-weight: bold; color: #0c5460; }
+        .slot-booked .remove-booking { color: #721c24; cursor: pointer; font-size: 14px; font-weight: bold; position: absolute; top: 2px; left: 5px; }
+        .unscheduled-list { list-style: none; padding: 0; max-height: 55vh; overflow-y: auto; }
+        .unscheduled-list li { padding: 8px; border-bottom: 1px solid #eee; }
+    </style>
+</head>
+<body>
+    <header class="main-header" id="header-placeholder"></header>
+    <div class="container">
+        <div class="page-header">
+            <h1 class="page-title"><i data-feather="calendar"></i> الجدول الأسبوعي للجلسات</h1>
+            <div class="date-controls">
+                <button class="btn btn-secondary" onclick="changeWeek(-7)"><i data-feather="chevron-right"></i> الأسبوع السابق</button>
+                <span id="week-dates-display" style="margin: 0 15px; font-weight: bold;"></span>
+                <button class="btn btn-secondary" onclick="changeWeek(7)">الأسبوع التالي <i data-feather="chevron-left"></i></button>
+            </div>
+        </div>
+        <div class="main-filters">
+            <div class="filter-group"><label for="unit-filter">فلترة حسب الوحدة</label><select id="unit-filter"><option value="">كل الوحدات</option></select></div>
+            <div class="filter-group"><label for="ward-filter">فلترة حسب العنبر</label><select id="ward-filter"><option value="">كل العنابر</option></select></div>
+        </div>
+        <div id="scheduler-container" class="scheduler-container"><p>جاري تحميل البيانات...</p></div>
+    </div>
+    <div id="main-modal" class="modal"></div>
+    <div id="toast" class="toast"></div>
+    <footer class="main-footer" id="footer-placeholder"></footer>
+
+<script>
+    let currentStartDate = new Date();
+    let pageData = { schedule: [], machines: [], unscheduled_patients: [] };
+
+    document.addEventListener('DOMContentLoaded', () => {
+        Promise.all([fetch('includes/header.html').then(r=>r.text()), fetch('includes/footer.html').then(r=>r.text())])
+        .then(([h, f]) => {
+            document.getElementById('header-placeholder').innerHTML = h;
+            document.getElementById('footer-placeholder').innerHTML = f;
+            if (window.initializeHeader) initializeHeader(); else feather.replace();
+        });
+        const today = new Date();
+        const dayOfWeek = today.getDay(); 
+        const diff = today.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1) - 1; // Start week on Saturday
+        currentStartDate = new Date(today.setDate(diff));
+        loadScheduleData();
+    });
+
+    async function loadScheduleData() {
+        const schedulerContainer = document.getElementById('scheduler-container');
+        schedulerContainer.innerHTML = '<p>جاري تحميل الجدول...</p>';
+        const startDate = currentStartDate.toISOString().split('T')[0];
+        const endDate = new Date(currentStartDate.getTime() + 6 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+        
+        document.getElementById('week-dates-display').textContent = `من ${startDate} إلى ${endDate}`;
+
+        try {
+            const res = await fetch(`/api/schedule/weekly?startDate=${startDate}&endDate=${endDate}`);
+            if (!res.ok) {
+                const errData = await res.json();
+                throw new Error(errData.details || "فشل تحميل بيانات الجدولة");
+            }
+            const responseData = await res.json();
+            pageData.schedule = responseData.schedule || [];
+            pageData.machines = responseData.machines || [];
+            pageData.unscheduled_patients = responseData.unscheduled_patients || [];
+            renderScheduler();
+        } catch (error) {
+            schedulerContainer.innerHTML = `<p style="color:red;">${error.message}</p>`;
+        }
+    }
+
+    function renderScheduler() {
+        const schedulerContainer = document.getElementById('scheduler-container');
+        schedulerContainer.innerHTML = `
+            <div class="schedule-grid"><table class="schedule-table" id="schedule-table"></table></div>
+            <div class="sidebar">
+                <h3>مرضى غير مجدولين</h3>
+                <div class="filter-group" style="margin-bottom:15px;">
+                    <label for="patient-virus-filter">فلترة حسب حالة الفيروسات</label>
+                    <select id="patient-virus-filter">
+                        <option value="">الكل</option>
+                        <option value="سلبي">سلبي</option>
+                        <option value="ايجابي فيروس C">ايجابي فيروس C</option>
+                        <option value="ايجابي فيروس B">ايجابي فيروس B</option>
+                        <option value="الجراي زون">الجراي زون</option>
+                    </select>
+                </div>
+                <ul id="unscheduled-list" class="unscheduled-list"></ul>
+            </div>`;
+        
+        populateMainFilters();
+        addFilterListeners();
+        renderGrid();
+        renderUnscheduledList();
+    }
+    
+    function populateMainFilters() {
+        const uniqueUnits = [...new Set(pageData.machines.map(m => m.internal_unit))].filter(Boolean);
+        const uniqueWards = [...new Set(pageData.machines.map(m => m.ward))].filter(Boolean);
+        const unitFilter = document.getElementById('unit-filter');
+        const wardFilter = document.getElementById('ward-filter');
+        unitFilter.innerHTML = '<option value="">كل الوحدات</option>' + uniqueUnits.map(u => `<option value="${u}">${u}</option>`).join('');
+        wardFilter.innerHTML = '<option value="">كل العنابر</option>' + uniqueWards.map(w => `<option value="${w}">${w}</option>`).join('');
+    }
+
+    function addFilterListeners() {
+        document.getElementById('unit-filter').addEventListener('change', renderGrid);
+        document.getElementById('ward-filter').addEventListener('change', renderGrid);
+        document.getElementById('patient-virus-filter').addEventListener('change', renderUnscheduledList);
+    }
+
+    function renderUnscheduledList() {
+        const list = document.getElementById('unscheduled-list');
+        const virusFilter = document.getElementById('patient-virus-filter').value;
+        let unscheduledPatients = pageData.unscheduled_patients;
+
+        if (virusFilter) {
+            unscheduledPatients = unscheduledPatients.filter(p => p.virus_status === virusFilter);
+        }
+        
+        list.innerHTML = '';
+        if (unscheduledPatients.length > 0) {
+            unscheduledPatients.forEach(p => {
+                list.innerHTML += `<li>${p.name} <span style="font-size:12px; color:grey;">(${p.virus_status || 'غير محدد'})</span></li>`;
+            });
+        } else {
+            list.innerHTML = '<li>لا يوجد مرضى يطابقون الفلتر.</li>';
+        }
+    }
+    
+    function renderGrid() {
+        const table = document.getElementById('schedule-table');
+        const shifts = ['A', 'B', 'C', 'D'];
+        const days = Array.from({length: 7}, (_, i) => new Date(currentStartDate.getTime() + i * 24 * 60 * 60 * 1000));
+        
+        let headerHtml = '<thead><tr><th>الماكينة</th>';
+        days.forEach(day => {
+            headerHtml += `<th>${day.toLocaleDateString('ar-EG', {weekday: 'long'})}<br>${day.toLocaleDateString('ar-EG', {day: '2-digit', month:'2-digit'})}</th>`;
+        });
+        headerHtml += '</tr></thead>';
+
+        const unitFilter = document.getElementById('unit-filter').value;
+        const wardFilter = document.getElementById('ward-filter').value;
+        const filteredMachines = pageData.machines.filter(m => (!unitFilter || m.internal_unit === unitFilter) && (!wardFilter || m.ward === wardFilter));
+
+        let bodyHtml = '<tbody>';
+        filteredMachines.forEach(machine => {
+            bodyHtml += `<tr data-ward="${machine.ward}"><th>${machine.serial_number} (${machine.ward || ''})</th>`;
+            days.forEach(day => {
+                bodyHtml += '<td>';
+                shifts.forEach(shift => {
+                    const dateString = day.toISOString().split('T')[0];
+                    const booking = pageData.schedule.find(s => s.machine_id === machine.id && s.schedule_date === dateString && s.shift === shift);
+                    if (booking) {
+                        bodyHtml += `<div class="shift-slot slot-booked"><span class="remove-booking" onclick="handleBookingCancellation(${booking.id}, '${booking.patient_name}')">×</span><span class="patient-name">${booking.patient_name}</span></div>`;
+                    } else {
+                        bodyHtml += `<div class="shift-slot slot-available" onclick="openBookingModal(${machine.id}, '${dateString}', '${shift}')">شفت ${shift} - حجز</div>`;
+                    }
+                });
+                bodyHtml += '</td>';
+            });
+            bodyHtml += '</tr>';
+        });
+        bodyHtml += '</tbody>';
+        table.innerHTML = headerHtml + bodyHtml;
+        feather.replace();
+    }
+
+    function openBookingModal(machineId, date, shift) {
+        const modal = document.getElementById('main-modal');
+        const machine = pageData.machines.find(m => m.id === machineId);
+        if (!machine) return;
+
+        const wardToVirusMap = {'عنبر السلبي': 'سلبي','عنبر الإيجابي C': 'ايجابي فيروس C','عنبر الإيجابي B': 'ايجابي فيروس B','عنبر الجراي زون (تعافى C)': 'الجراي زون'};
+        const requiredVirusStatus = wardToVirusMap[machine.ward];
+        
+        let suitablePatients = pageData.unscheduled_patients;
+        if (requiredVirusStatus) {
+            suitablePatients = suitablePatients.filter(p => p.virus_status === requiredVirusStatus);
+        }
+        
+        let optionsHtml = suitablePatients.map(p => `<option value="${p.id}">${p.name} (${p.virus_status || 'N/A'})</option>`).join('');
+        if (optionsHtml.length === 0) optionsHtml = `<option disabled>لا يوجد مرضى مناسبين لهذا العنبر</option>`;
+        
+        modal.innerHTML = `<div class="modal-content" style="max-width: 500px;"><div class="modal-header"><h2>حجز موعد جديد</h2><button class="close-btn" onclick="closeModal()">&times;</button></div><p><strong>التاريخ:</strong> ${date} | <strong>الشفت:</strong> ${shift}</p><p><strong>الماكينة:</strong> ${machine.serial_number} (${machine.ward})</p><form id="booking-form"><label for="patient-select">اختر مريضاً:</label><select id="patient-select" required>${optionsHtml}</select><textarea id="booking-notes" placeholder="ملاحظات..." style="width:100%; margin-top:10px;"></textarea><button type="submit" class="btn btn-primary" style="margin-top:10px;">تأكيد الحجز</button></form></div>`;
+        modal.classList.add('show');
+        document.getElementById('booking-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            handleBooking(document.getElementById('patient-select').value, machineId, date, shift, document.getElementById('booking-notes').value);
+        });
+    }
+
+    async function handleBooking(patient_id, machine_id, schedule_date, shift, notes) {
+        if (!patient_id) { showToast('الرجاء اختيار مريض.', true); return; }
+        try {
+            const res = await fetch('/api/schedule/entry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ patient_id, machine_id, schedule_date, shift, notes }) });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.details || result.error);
+            showToast(result.message);
+            closeModal();
+            loadScheduleData();
+        } catch (error) { showToast(`فشل الحجز: ${error.message}`, true); }
+    }
+    
+    async function handleBookingCancellation(bookingId, patientName) {
+        if (!confirm(`هل أنت متأكد من إلغاء حجز المريض ${patientName}؟`)) return;
+        try {
+            const res = await fetch(`/api/schedule/entry/${bookingId}`, { method: 'DELETE' });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.error);
+            showToast(result.message);
+            loadScheduleData();
+        } catch (error) { showToast(`فشل الإلغاء: ${error.message}`, true); }
+    }
+
+    function changeWeek(days) { currentStartDate.setDate(currentStartDate.getDate() + days); loadScheduleData(); }
+    function closeModal() { document.getElementById('main-modal').classList.remove('show'); }
+    function showToast(m, e=false) { const t=document.getElementById("toast");t.textContent=m;t.className=`toast show ${e?"error":""}`;setTimeout(()=>{t.className=t.className.replace("show","")},3e3); }
+</script>
+</body>
+</html>

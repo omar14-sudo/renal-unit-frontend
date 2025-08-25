@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>الجدول الشهري للجلسات</title>
+    <script src="vendor/feather.min.js"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+/* === الأنماط العامة للصفحة === */
+.roster-container {
+    padding: 25px;
+    background-color: var(--card-bg);
+    border-radius: var(--border-radius-medium);
+    box-shadow: var(--shadow-light);
+}
+.roster-controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 15px;
+}
+.date-picker {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.date-picker input {
+    padding: 8px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-small);
+    font-size: 1rem;
+}
+.legend {
+    display: flex;
+    gap: 20px;
+    margin-top: 15px;
+    padding: 10px 15px;
+    background: #f8f9fa;
+    border-radius: 8px;
+    flex-wrap: wrap;
+    border: 1px solid var(--border-color);
+}
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+}
+.legend-color {
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* === أنماط الجدول المحسنة === */
+.roster-table-wrapper {
+    overflow-x: auto;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    max-height: 70vh;
+}
+.roster-table {
+    width: 100%;
+    border-collapse: collapse;
+    white-space: nowrap;
+    min-width: 2500px;
+}
+.roster-table th, .roster-table td {
+    border: 1px solid var(--border-color);
+    text-align: center;
+    padding: 10px 8px; /* تم تعديل الـ padding */
+    min-width: 65px;
+    height: 50px;
+    font-size: 14px; /* تم توحيد حجم الخط */
+}
+/* هيدر الجدول العلوي (الأيام) */
+.roster-table thead th {
+    background-color: var(--roster-header-bg, #e9ecef);
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    font-weight: 700;
+}
+/* هيدر الجدول الجانبي (أسماء المرضى) */
+.roster-table tbody th {
+    background-color: var(--roster-header-bg, #f8f9fa);
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    min-width: 260px; /* تم زيادة العرض قليلاً */
+    text-align: right;
+    padding-right: 15px;
+    font-weight: 500;
+    border-right: 2px solid #dee2e6; /* خط فاصل مميز */
+}
+.roster-table thead th:first-child {
+    position: sticky;
+    top: 0;
+    left: 0;
+    z-index: 3;
+    border-right: 2px solid #dee2e6;
+}
+/* تلوين عطلة نهاية الأسبوع */
+.day-header.weekend, .roster-cell.weekend {
+    background-color: var(--roster-weekend-bg, #f9fafb);
+}
+/* ✅ تلوين الصفوف الزوجية (Zebra striping) */
+.roster-table tbody tr:nth-child(even) {
+    background-color: #f8f9fa;
+}
+.roster-table tbody tr:hover th, .roster-table tbody tr:hover td {
+    background-color: #e9ecef; /* تغيير لون الصف بالكامل عند المرور عليه */
+}
+
+/* === أنماط الحالات والأيقونات المحسنة === */
+.status-confirmed { background-color: #d1e7dd; }
+.status-predicted { background-color: #fff3cd; }
+.status-missed { background-color: #f8d7da; }
+
+.roster-cell.clickable {
+    cursor: pointer;
+    transition: transform 0.1s ease, box-shadow 0.2s ease;
+}
+/* ✅ تحسين شكل الخلية عند مرور الماوس */
+.roster-cell.clickable:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+    z-index: 5;
+}
+
+/* أيقونات الحالات */
+.roster-table .feather { width: 20px; height: 20px; stroke-width: 2.5; }
+.text-success { color: #198754; }
+.text-danger { color: #dc3545; }
+.text-warning { color: #ffc107; }
+
+/* ✅ كود علامة التحميل (Spinner) */
+@keyframes spin { 100% { transform: rotate(360deg); } }
+.spinner {
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    border: 3px solid rgba(0,0,0,0.1);
+    border-radius: 50%;
+    border-top-color: var(--primary-color);
+    animation: spin 1s ease-in-out infinite;
+}
+.unit-filter {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.unit-filter select {
+    padding: 8px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-small);
+    font-size: 1rem;
+    min-width: 120px;
+}
+
+
+    </style>
+</head>
+<body>
+    <header class="main-header" id="header-placeholder"></header>
+    <main class="main-content">
+        <div class="container">
+            <div class="roster-container">
+                <div class="roster-controls">
+                    <h2>الجدول الشهري التفاعلي للجلسات</h2>
+                    <div class="date-picker">
+                        <label for="month-picker">اختر الشهر:</label>
+                        <input type="month" id="month-picker">
+                        <button id="load-roster-btn" class="btn btn-primary">عرض الجدول</button>
+                    </div>
+					 <div class="unit-filter">
+            <label for="dialysis-unit">الوحدة الداخلية:</label>
+            <select id="dialysis-unit" class="form-control">
+                <option value="">الكل</option>
+                <option value="مستشفى طيبة">مستشفى طيبة</option>
+                <option value="وحدة الكلى القديمة">وحدة الكلى القديمة</option>
+                <option value="وحدة كلى الكيمان">وحدة كلى الكيمان</option>
+            </select>
+        </div>
+                </div>
+                <div class="legend">
+                    <div class="legend-item"><div class="legend-color status-confirmed"></div><span>مسجلة: </span><span id="confirmed-count" style="font-weight: bold;">0</span></div>
+                    <div class="legend-item"><div class="legend-color status-predicted"></div><span>متوقعة: </span><span id="predicted-count" style="font-weight: bold;">0</span></div>
+                    <div class="legend-item"><div class="legend-color status-missed"></div><span>متخلفة: </span><span id="missed-count" style="font-weight: bold;">0</span></div>
+                </div>
+                <div class="roster-table-wrapper" id="roster-wrapper">
+                    <p style="text-align:center; padding: 50px;">الرجاء اختيار الشهر والضغط على "عرض الجدول" للبدء.</p>
+                </div>
+                <button id="record-sessions-btn" class="btn btn-success" style="display: none; margin-top: 20px;" onclick="recordSelectedSessions()">
+                    <i data-feather="check-circle"></i> تسجيل الجلسات المتخلفة للمرضى المحددين
+                </button>
+            </div>
+        </div>
+    </main>
+    <footer class="main-footer" id="footer-placeholder"></footer>
+    <div id="toast" class="toast"></div>
+
+<script>
+    let currentRosterData = { patients: [], sessions: [] };
+
+    document.addEventListener('DOMContentLoaded', () => {
+        Promise.all([ fetch('includes/header.html').then(res => res.text()), fetch('includes/footer.html').then(res => res.text()) ])
+            .then(([headerHtml, footerHtml]) => {
+                document.getElementById('header-placeholder').innerHTML = headerHtml;
+                document.getElementById('footer-placeholder').innerHTML = footerHtml;
+                if (typeof feather !== 'undefined') feather.replace();
+                initializeApp();
+            });
+    });
+
+    function initializeApp() {
+        const monthPicker = document.getElementById('month-picker');
+        const today = new Date();
+        monthPicker.value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+        document.getElementById('load-roster-btn').addEventListener('click', generateRoster);
+    }
+
+    async function generateRoster() {
+    const monthYear = document.getElementById('month-picker').value;
+    const dialysisUnit = document.getElementById('dialysis-unit').value;
+    
+    if (!monthYear) {
+        showToast('الرجاء اختيار الشهر.', true);
+        return;
+    }
+    
+    const wrapper = document.getElementById('roster-wrapper');
+    wrapper.innerHTML = '<p style="text-align:center; padding: 50px;">جاري تحميل البيانات...</p>';
+    document.getElementById('record-sessions-btn').style.display = 'none';
+
+    try {
+        let url = `/api/schedule/predicted-roster?month=${monthYear}`;
+        if (dialysisUnit) {
+            url += `&dialysis_unit=${encodeURIComponent(dialysisUnit)}`;
+        }
+
+        const res = await fetch(url, { cache: 'no-cache' });
+        if (!res.ok) throw new Error(`فشل تحميل البيانات: ${res.statusText}`);
+        
+        currentRosterData = await res.json();
+        const { patients, sessions } = currentRosterData;
+
+        if (patients.length === 0) {
+            wrapper.innerHTML = '<p style="text-align:center; padding: 50px;">لا يوجد مرضى لديهم جدول غسيل ثابت في الوحدة المحددة.</p>';
+            return;
+        }
+
+        const table = buildRosterTable(monthYear, patients, sessions);
+        wrapper.innerHTML = '';
+        wrapper.appendChild(table);
+        document.getElementById('record-sessions-btn').style.display = 'inline-flex';
+        if (typeof feather !== 'undefined') feather.replace();
+
+    } catch (err) {
+        console.error(err);
+        wrapper.innerHTML = `<p style="color:red; text-align:center; padding: 50px;">حدث خطأ أثناء تحميل البيانات.</p>`;
+    }
+}
+
+    function buildRosterTable(monthYear, patients, actualSessions) {
+        const [year, month] = monthYear.split('-').map(Number);
+        const daysInMonth = new Date(year, month, 0).getDate();
+        
+        // ✅ تم تعديل طريقة إنشاء تاريخ اليوم ليكون UTC لتجنب أخطاء التوقيت
+        const todayUTC = new Date(Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()));
+
+        // ✅ تم تعديل طريقة إنشاء الخريطة لتعمل بشكل صحيح مع تواريخ UTC
+        const sessionsMap = new Set(actualSessions.map(s => {
+            const d = new Date(s.session_date);
+            return `${s.patient_id}-${Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())}`;
+        }));
+
+        const table = document.createElement('table');
+        table.className = 'roster-table';
+        let headerHtml = `<thead><tr><th><input type="checkbox" onchange="toggleSelectAll(this.checked)" title="تحديد الكل"> اسم المريض</th>`;
+        const dayNames = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+        for (let day = 1; day <= daysInMonth; day++) {
+            const date = new Date(Date.UTC(year, month - 1, day));
+            const dayName = dayNames[date.getUTCDay()];
+            headerHtml += `<th class="day-header ${date.getUTCDay() === 5 ? 'weekend' : ''}">${day}<br>${dayName}</th>`;
+        }
+        headerHtml += '</tr></thead>';
+
+        let bodyHtml = '<tbody>';
+        const dayMap = { 'Sat': 6, 'Sun': 0, 'Mon': 1, 'Tue': 2, 'Wed': 3, 'Thu': 4, 'Fri': 5 };
+
+        patients.forEach(patient => {
+            bodyHtml += `<tr><th><input type="checkbox" class="patient-select-checkbox" data-patient-id="${patient.id}"> ${patient.name}</th>`;
+            const patientScheduleDays = patient.dialysis_days ? patient.dialysis_days.split(',').map(d => dayMap[d.trim()]) : [];
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                // ✅ تم تعديل طريقة إنشاء التاريخ هنا أيضًا لتكون UTC
+                const date = new Date(Date.UTC(year, month - 1, day));
+                const dayOfWeek = date.getUTCDay();
+                
+                let cellClass = 'roster-cell';
+                let cellContent = '';
+                let onClickAttr = '';
+
+                if (patientScheduleDays.includes(dayOfWeek)) {
+                    const dateString = date.toISOString().split('T')[0];
+                    const sessionKey = `${patient.id}-${date.getTime()}`;
+                    
+                    if (date <= todayUTC) {
+                        cellClass += ' clickable';
+                        onClickAttr = `onclick="toggleSessionStatus(this, ${patient.id}, '${dateString}')"`;
+                    }
+
+                    if (sessionsMap.has(sessionKey)) {
+                        cellClass += ' status-confirmed';
+                        cellContent = '✔';
+                    } else {
+                        if (date < todayUTC) {
+                            cellClass += ' status-missed';
+                            cellContent = '✖';
+                        } else {
+                            cellClass += ' status-predicted';
+                            cellContent = 'O';
+                        }
+                    }
+                }
+                bodyHtml += `<td class="${cellClass}" ${onClickAttr}>${cellContent}</td>`;
+            }
+            bodyHtml += '</tr>';
+        });
+        bodyHtml += '</tbody>';
+        table.innerHTML = headerHtml + bodyHtml;
+        
+        updateCounts();
+        return table;
+    }
+    
+    function updateCounts() {
+        document.getElementById('confirmed-count').textContent = document.querySelectorAll('.status-confirmed').length;
+        document.getElementById('predicted-count').textContent = document.querySelectorAll('.status-predicted').length;
+        document.getElementById('missed-count').textContent = document.querySelectorAll('.status-missed').length;
+    }
+
+    async function toggleSessionStatus(cellElement, patientId, sessionDate) {
+        // ... (هذه الدالة تبقى كما هي) ...
+        const originalContent = cellElement.innerHTML;
+        const originalClasses = cellElement.className;
+        cellElement.innerHTML = '<i class="spinner"></i>';
+        cellElement.classList.remove('status-confirmed', 'status-missed');
+        try {
+            const res = await fetch('/api/schedule/toggle-session', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ patient_id: patientId, session_date: sessionDate })
+            });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.error || 'فشل التحديث');
+            if (result.status === 'created') {
+                cellElement.className = originalClasses.replace('status-missed', 'status-confirmed');
+                cellElement.innerHTML = '✔';
+            } else if (result.status === 'deleted') {
+                cellElement.className = originalClasses.replace('status-confirmed', 'status-missed');
+                cellElement.innerHTML = '✖';
+            }
+        } catch (err) {
+            showToast(`❌ خطأ: ${err.message}`, true);
+            cellElement.className = originalClasses;
+            cellElement.innerHTML = originalContent;
+        } finally {
+            updateCounts();
+        }
+    }
+
+    async function recordSelectedSessions() {
+        const selectedCheckboxes = document.querySelectorAll('.patient-select-checkbox:checked');
+        if (selectedCheckboxes.length === 0) {
+            showToast('الرجاء تحديد مريض واحد على الأقل.', true);
+            return;
+        }
+
+        const monthYear = document.getElementById('month-picker').value;
+        const [year, month] = monthYear.split('-').map(Number);
+        const todayUTC = new Date(Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()));
+
+        const sessionsToRecord = [];
+        const dayMap = { 'Sat': 6, 'Sun': 0, 'Mon': 1, 'Tue': 2, 'Wed': 3, 'Thu': 4, 'Fri': 5 };
+        
+        const sessionsMap = new Set(currentRosterData.sessions.map(s => {
+            const d = new Date(s.session_date);
+            return `${s.patient_id}-${Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())}`;
+        }));
+
+        selectedCheckboxes.forEach(cb => {
+            const patientId = cb.dataset.patientId;
+            const patient = currentRosterData.patients.find(p => p.id == patientId);
+            if (!patient || !patient.dialysis_days) return;
+
+            const patientScheduleDays = patient.dialysis_days.split(',').map(d => dayMap[d.trim()]);
+            
+            for (let day = 1; day <= new Date(year, month, 0).getDate(); day++) {
+                const date = new Date(Date.UTC(year, month - 1, day));
+                const sessionKey = `${patientId}-${date.getTime()}`;
+
+                if (patientScheduleDays.includes(date.getUTCDay()) && date < todayUTC && !sessionsMap.has(sessionKey)) {
+                    sessionsToRecord.push({
+                        patient_id: patientId,
+                        session_date: date.toISOString().split('T')[0]
+                    });
+                }
+            }
+        });
+
+        if (sessionsToRecord.length === 0) {
+            showToast('لا توجد جلسات متخلفة لتسجيلها.', true);
+            return;
+        }
+        
+        if (!confirm(`سيتم تسجيل ${sessionsToRecord.length} جلسة متخلفة. هل أنت متأكد؟`)) {
+            return;
+        }
+
+        const recordBtn = document.getElementById('record-sessions-btn');
+        recordBtn.disabled = true;
+        recordBtn.innerHTML = '<i data-feather="loader" class="spin"></i> جاري التسجيل...';
+        if (typeof feather !== 'undefined') feather.replace();
+
+        try {
+            const res = await fetch('/api/schedule/record-predicted-sessions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ sessions: sessionsToRecord })
+            });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.error || 'فشل غير معروف');
+            
+            showToast(`✅ ${result.message}`);
+            generateRoster();
+        } catch (err) {
+            showToast(`❌ حدث خطأ: ${err.message}`, true);
+        } finally {
+            recordBtn.disabled = false;
+            recordBtn.innerHTML = '<i data-feather="check-circle"></i> تسجيل الجلسات المتخلفة';
+            if (typeof feather !== 'undefined') feather.replace();
+        }
+    }
+
+    function toggleSelectAll(checked) {
+        document.querySelectorAll('.patient-select-checkbox').forEach(checkbox => checkbox.checked = checked);
+    }
+    
+    function showToast(message, isError = false) {
+        const toastDiv = document.getElementById("toast");
+        toastDiv.textContent = message;
+        toastDiv.className = "toast show";
+        toastDiv.style.backgroundColor = isError ? 'var(--danger-color)' : 'var(--success-color)';
+        setTimeout(() => { toastDiv.className = toastDiv.className.replace("show", ""); }, 4000);
+    }
+</script>
+</body>
+</html>

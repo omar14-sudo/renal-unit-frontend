@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>الإعدادات والأدوات</title>
+    <script src="vendor/feather.min.js"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="vendor/flatpickr.min.css">
+    <script src="vendor/flatpickr.js"></script>
+    <script src="vendor/ar.js"></script>
+    <style>
+        .widget { background-color: var(--card-bg); padding: 25px; border-radius: var(--border-radius); box-shadow: var(--shadow); margin-bottom: 25px; }
+        .widget h2 { margin-top: 0; color: var(--primary-color); border-bottom: 1px solid var(--border-color); padding-bottom: 15px; margin-bottom: 20px;}
+        .data-ops-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 25px; }
+        .backup-list { list-style: none; padding: 0; max-height: 400px; overflow-y: auto; }
+        .backup-list li { display: flex; justify-content: space-between; align-items: center; padding: 15px; border-bottom: 1px solid var(--border-color); }
+        .export-options .form-group { margin-bottom: 20px; }
+        .checkbox-group { display: flex; flex-wrap: wrap; gap: 10px 20px; }
+        .checkbox-group label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 500; }
+        .form-group select { padding: 8px 12px; border: 1px solid var(--border-color); border-radius: 8px; }
+    </style>
+</head>
+<body>
+    <header class="main-header" id="header-placeholder"></header>
+    <div class="container">
+        <h1><i data-feather="settings"></i> الإعدادات وأدوات البيانات</h1>
+
+        <div class="widget">
+            <h2><i data-feather="upload"></i> الاستيراد المجمع من Excel</h2>
+            <p>لتسريع عملية إدخال البيانات، يمكنك استيراد قوائم كاملة من ملف Excel.</p>
+            <form id="import-form">
+                <div class="form-group">
+                    <label for="import-type"><b>1. اختر نوع البيانات المراد استيرادها:</b></label>
+                    <select id="import-type">
+                        <option value="patients">المرضى</option>
+                        <option value="staff">الموظفين</option>
+                        <option value="machines">الماكينات</option>
+                        <option value="supplies">المستلزمات الطبية</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label><b>2. قم بتنزيل النموذج وتعبئته بالبيانات:</b></label>
+                    <a href="/api/patients/template/download" id="template-download-link" class="btn btn-secondary"><i data-feather="download"></i> تنزيل نموذج (المرضى)</a>
+                </div>
+                <div class="form-group">
+                    <label for="excelFile"><b>3. اختر الملف المعبأ للرفع:</b></label>
+                    <input type="file" id="excelFile" accept=".xlsx, .xls" required>
+                </div>
+                <hr>
+                <button type="submit" class="btn btn-primary"><i data-feather="share"></i> بدء عملية الاستيراد</button>
+            </form>
+        </div>
+ <div class="widget">
+            <h2><i data-feather="download"></i> تصدير البيانات المخصص (Excel)</h2>
+            <p>اختر البيانات التي تريد تصديرها من قاعدة البيانات إلى ملف Excel منظم.</p>
+            <form id="export-form" class="export-options">
+                <div class="form-group">
+                    <h4>1. اختر الجداول للتصدير:</h4>
+                    <div class="checkbox-group">
+                        <label><input type="checkbox" name="tables" value="patients"> المرضى</label>
+                        <label><input type="checkbox" name="tables" value="sessions"> الجلسات</label>
+                        <label><input type="checkbox" name="tables" value="staff"> الموظفين</label>
+                        <label><input type="checkbox" name="tables" value="machines"> الماكينات</label>
+                        <label><input type="checkbox" name="tables" value="medical_supplies"> المستلزمات</label>
+                        <label><input type="checkbox" name="tables" value="suppliers"> الموردين</label>
+                        <label><input type="checkbox" name="tables" value="purchase_orders"> أوامر الشراء</label>
+                    </div>
+                </div>
+<div class="form-group">
+    <h4>2. حدد فترة زمنية:</h4>
+    <input type="text" id="date-range" placeholder="اختر الفترة الزمنية" />
+</div>
+                <hr>
+                <button type="submit" class="btn btn-primary"><i data-feather="file-text"></i> إنشاء وتنزيل ملف Excel</button>
+            </form>
+        </div>
+            <div class="widget">
+                <h2><i data-feather="database"></i> النسخ الاحتياطي الكامل</h2>
+                <button id="create-backup-btn" class="btn btn-secondary"><i data-feather="plus-circle"></i> إنشاء نسخة احتياطية الآن</button>
+            </div>
+        </div>
+        <div class="widget">
+            <h2><i data-feather="list"></i> النسخ الاحتياطية المتاحة</h2>
+            <ul id="backup-list" class="backup-list">
+                <li>جاري تحميل القائمة...</li>
+            </ul>
+        </div>
+    </div>
+    <div id="toast" class="toast"></div>
+    <footer class="main-footer" id="footer-placeholder"></footer>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // --- تهيئة عامة ---
+        Promise.all([fetch('includes/header.html').then(r=>r.text()), fetch('includes/footer.html').then(r=>r.text())])
+        .then(([h, f]) => {
+            document.getElementById('header-placeholder').innerHTML = h;
+            document.getElementById('footer-placeholder').innerHTML = f;
+            if (window.initializeHeader) initializeHeader(); else if(typeof feather !== 'undefined') feather.replace();
+        });
+
+        // --- تهيئة وتشغيل كل الميزات ---
+        loadExistingBackups();
+        document.getElementById('create-backup-btn').addEventListener('click', createBackup);
+        
+        flatpickr("#date-range", { mode: "range", dateFormat: "Y-m-d", "locale": "ar" });
+        document.getElementById('export-form').addEventListener('submit', handleExport);
+        
+        // --- ربط أحداث قسم الاستيراد الجديد ---
+        document.getElementById('import-type').addEventListener('change', updateTemplateLink);
+        document.getElementById('import-form').addEventListener('submit', handleBulkImport);
+    });
+    
+    // --- دوال الاستيراد الجديدة ---
+    function updateTemplateLink() {
+        const importType = document.getElementById('import-type').value;
+        const link = document.getElementById('template-download-link');
+        const linkText = document.querySelector('#import-type option:checked').textContent;
+        link.href = `/api/${importType}/template/download`;
+        link.innerHTML = `<i data-feather="download"></i> تنزيل نموذج (${linkText})`;
+        feather.replace();
+    }
+
+    async function handleBulkImport(e) {
+        e.preventDefault();
+        const btn = e.target.querySelector('button[type="submit"]');
+        const originalText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '⏳ جاري الاستيراد...';
+        
+        const importType = document.getElementById('import-type').value;
+        const fileInput = document.getElementById('excelFile');
+        if (!fileInput.files[0]) {
+            showToast('الرجاء اختيار ملف أولاً.', true);
+            btn.disabled = false; btn.innerHTML = originalText; feather.replace(); return;
+        }
+
+        const formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+        const apiUrl = `/api/${importType}/import`;
+
+        try {
+            const response = await fetch(apiUrl, { method: 'POST', body: formData });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.details || result.error);
+            showToast(result.message);
+            fileInput.value = ''; // تفريغ حقل الملف بعد النجاح
+        } catch (error) {
+            showToast(`فشل الاستيراد: ${error.message}`, true);
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+            feather.replace();
+        }
+    }
+
+    // --- دوال التصدير والنسخ الاحتياطي (تبقى كما هي) ---
+   async function handleExport(e) {
+    e.preventDefault();
+    const btn = e.target.querySelector('button[type="submit"]');
+    const originalText = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '⏳ جاري الإنشاء...';
+
+    const selectedTables = Array.from(document.querySelectorAll('input[name="tables"]:checked')).map(cb => cb.value);
+    if (selectedTables.length === 0) {
+        showToast('الرجاء اختيار جدول واحد على الأقل للتصدير.', true);
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+        feather.replace();
+        return;
+    }
+
+const dateRange = document.getElementById('date-range')._flatpickr.selectedDates;
+const data = {
+    tables: selectedTables,
+    startDate: dateRange.length > 0 ? dateRange[0].toISOString().split('T')[0] : null,
+    endDate: dateRange.length > 1 ? dateRange[1].toISOString().split('T')[0] : null,
+};
+
+
+    try {
+        const response = await fetch('/api/export/partial', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+
+        if (!response.ok) {
+            // اقرأ النص مرة واحدة فقط
+            const errorText = await response.text();
+            let message = 'حدث خطأ أثناء التصدير.';
+            try {
+                const json = JSON.parse(errorText);
+                message = json.error || message;
+            } catch {
+                if (errorText.includes('<!DOCTYPE')) {
+                    message = 'الخادم أعاد صفحة HTML بدل من ملف. تحقق من المسار أو الخطأ الداخلي في السيرفر.';
+                } else {
+                    message = errorText;
+                }
+            }
+            throw new Error(message);
+        }
+
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.href = url;
+        const disposition = response.headers.get('content-disposition');
+        const fileNameMatch = disposition && disposition.match(/filename="(.+?)"/);
+        a.download = fileNameMatch ? fileNameMatch[1] : 'export.xlsx';
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        showToast('✅ تم إنشاء الملف بنجاح.');
+    } catch (error) {
+        showToast(`فشل التصدير: ${error.message}`, true);
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+        feather.replace();
+    }
+}
+
+        // باقي الدوال المساعدة (تبقى كما هي)
+    async function loadExistingBackups() {
+        const list = document.getElementById('backup-list');
+        list.innerHTML = '<li>جاري تحميل القائمة...</li>';
+        try {
+            const res = await fetch('/api/backups');
+            const backups = await res.json();
+            if (backups.length === 0) {
+                list.innerHTML = '<li>لا توجد نسخ احتياطية متاحة حالياً.</li>';
+                return;
+            }
+            list.innerHTML = backups.map(b => `<li><span><i data-feather="file-text"></i> ${b.name}</span><div class="backup-actions"><button class="btn-icon" title="استعادة هذه النسخة" onclick="restoreBackup('${b.name}')"><i data-feather="upload-cloud"></i></button></div></li>`).join('');
+            feather.replace();
+        } catch (error) {
+            list.innerHTML = '<li><span class="danger-text">فشل تحميل قائمة النسخ الاحتياطية.</span></li>';
+        }
+    }
+     async function createBackup() {
+        const btn = document.getElementById('create-backup-btn');
+        const originalText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '⏳ جاري الإنشاء...';
+        try {
+            const res = await fetch('/api/backup', { method: 'POST' });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.error || 'فشل غير متوقع');
+            showToast(result.message);
+            loadExistingBackups();
+        } catch (error) {
+            showToast(`فشل إنشاء النسخة الاحتياطية: ${error.message}`, true);
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+            feather.replace();
+        }
+    }
+    async function restoreBackup(fileName) {
+        if (!confirm(`هل أنت متأكد من استعادة النسخة ${fileName}؟\nسيتم استبدال كل البيانات الحالية ببيانات هذه النسخة.`)) return;
+        if (!confirm('هذا الإجراء نهائي ولا يمكن التراجع عنه. هل تريد المتابعة؟')) return;
+        showToast('جاري استعادة النسخة الاحتياطية...');
+        try {
+            const res = await fetch('/api/restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fileName: fileName }) });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.error);
+            showToast(result.message, false);
+        } catch (error) {
+            showToast(`فشل الاستعادة: ${error.message}`, true);
+        }
+    }
+ function showToast(m, e=false) { const t=document.getElementById("toast");t.textContent=m;t.className=`toast show ${e?"error":""}`;setTimeout(()=>{t.className=t.className.replace("show","")},4e3); }
+</script>
+</body>
+</html>

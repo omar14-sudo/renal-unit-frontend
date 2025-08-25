@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>كارت متابعة جلسات الغسيل</title>
+    <link rel="stylesheet" href="css/style.css">
+    
+    <style>
+        /* ========================================= */
+        /* || تنسيقات عامة للتقرير وعناصر الطباعة || */
+        /* ========================================= */
+        body {
+            font-family: 'Tajawal', sans-serif;
+            margin: 0;
+            padding: 10mm; /* Adjusted padding for better fit on A4 */
+            font-size: 10pt; /* Base font size, slightly smaller for dense content */
+            color: #000; /* Black text for print clarity */
+            background-color: #f8f8f8; /* Light background for screen view */
+        }
+
+        .report-container {
+            width: 100%;
+            max-width: 210mm; /* A4 width */
+            margin: 0 auto;
+            background-color: #fff;
+            border: 1px solid #ccc; /* Border for screen view */
+            box-shadow: 0 0 10px rgba(0,0,0,0.1); /* Shadow for screen view */
+            box-sizing: border-box; /* Include padding and border in the element's total width and height */
+            padding: 15mm; /* Internal padding for content */
+        }
+
+        /* --- Report Header --- */
+        .report-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start; /* Align items to the top */
+            margin-bottom: 10mm; /* Reduced margin */
+            padding-bottom: 5mm; /* Padding for the bottom border */
+            border-bottom: 1px solid #ccc; /* Stronger border for print */
+        }
+
+        .report-header .col {
+            flex-basis: 45%; /* Each column takes roughly a third */
+            text-align: center; /* Default center alignment */
+        }
+
+        .report-header .col.right-align {
+            text-align: right;
+        }
+
+        .report-header .col.left-align {
+            text-align: left;
+        }
+
+        .report-header .col.logo-col {
+            flex-basis: auto; /* Adjust based on content */
+        }
+
+        .report-header h1 {
+            font-size: 11pt; /* Adjusted font size for headings */
+            margin: 0 0 2px 0; /* Reduced margin */
+            color: #000;
+        }
+        .report-header p {
+            margin: 0; /* No margin between paragraphs */
+            font-size: 8pt; /* Smaller font for sub-text */
+            color: #555;
+        }
+
+        .report-header .logo {
+            max-width: 25mm; /* Adjusted size based on common logo sizes in reports */
+            height: auto;
+            display: block; /* Ensures no extra space below image */
+            margin-bottom: 5px; /* Space below logo */
+        }
+        
+        /* Specific styles for the logo's column to align it with the text */
+        .report-header .right-block {
+            display: flex;
+            align-items: center; /* Align logo and text vertically */
+            gap: 10px; /* Space between logo and text */
+        }
+        .report-header .right-block .text-content {
+            text-align: right; /* Ensure text is right-aligned */
+        }
+
+
+        .report-title {
+            text-align: center;
+            font-size: 14pt; /* Adjusted font size */
+            font-weight: 700;
+            margin-bottom: 8mm; /* Reduced margin */
+            color: #000;
+            border-bottom: 2px solid #999; /* Darker, clearer border */
+            padding-bottom: 3mm; /* Reduced padding */
+        }
+
+        /* --- Patient Info Section --- */
+        .patient-info-section {
+            /* border: 1px solid #ddd; removed border for print conformity */
+            padding: 5mm 0; /* Adjusted padding */
+            margin-bottom: 8mm; /* Reduced margin */
+            font-size: 10pt;
+            line-height: 1.4; /* Adjusted line height */
+        }
+        .patient-info-section p {
+            margin: 2px 0; /* Reduced margin */
+        }
+        .patient-info-section strong {
+            color: #000;
+            font-weight: 700;
+        }
+        .patient-info-section .authority-note {
+            font-size: 7pt; /* Smaller font for this specific note */
+            color: #555;
+            margin-top: 3mm;
+            text-align: right; /* As seen in the image */
+        }
+
+        /* --- Sessions Table --- */
+        .sessions-table-container {
+            margin-bottom: 10mm; /* Reduced margin */
+        }
+        .sessions-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 9pt; /* Slightly smaller for compactness */
+        }
+        .sessions-table th,
+        .sessions-table td {
+            border: 1px solid #777; /* Darker borders for clear print */
+            padding: 5px 7px; /* Reduced padding */
+            text-align: center;
+        }
+        .sessions-table th {
+            background-color: #d0d0d0; /* Darker header background */
+            font-weight: 700;
+            color: #000;
+        }
+        .sessions-table td.notes-cell {
+            text-align: right; /* Align notes to the right for Arabic text */
+            min-width: 60mm; /* Give notes more space */
+        }
+        .sessions-table tr:nth-child(even) {
+            background-color: #f9f9f9; /* Lighter alternating row */
+        }
+        .sessions-table td:nth-child(1) { width: 5%; } /* Column 'م' */
+        .sessions-table td:nth-child(2) { width: 15%; } /* Column 'اليوم' */
+        .sessions-table td:nth-child(3) { width: 25%; } /* Column 'التاريخ' */
+        /* Last column 'ملاحظات' takes remaining width */
+
+
+        /* --- Additional Note --- */
+        .additional-note {
+            font-size: 9pt; /* Adjusted font size */
+            margin-top: 10mm; /* Adjusted margin */
+            text-align: justify;
+            line-height: 1.4;
+        }
+
+        /* --- Footer Signatures --- */
+        .report-footer {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 15mm; /* Adjusted margin */
+            font-size: 9.5pt; /* Adjusted font size */
+        }
+        
+        .report-footer div {
+            flex: 1;
+            text-align: center;
+            padding-top: 10mm; /* Reduced padding */
+            border-top: 1px dashed #888; /* Darker dashed line */
+        }
+        .report-footer div:not(:last-child) {
+            margin-left: 10mm; /* Adjusted spacing between signatures */
+        }
+        /* Specific order for signatures as per image */
+        .report-footer .signature-right { order: 1; } /* المختص */
+        .report-footer .signature-center { order: 2; } /* رئيس الوحدة */
+        .report-footer .signature-left { order: 3; } /* مدير عام المستشفى */
+
+
+        /* ========================================= */
+        /* || تنسيقات خاصة بالطباعة (Print Styles) || */
+        /* ========================================= */
+        @media print {
+            body {
+                margin: 0;
+                padding: 0;
+                font-size: 9pt; /* Base font size for print */
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+                background-color: #fff;
+            }
+            .report-container {
+                border: none;
+                box-shadow: none;
+                width: 210mm;
+                min-height: 297mm;
+                margin: 0;
+                padding: 10mm; /* Tighter padding for print */
+                page-break-after: always;
+            }
+            .report-header {
+                margin-bottom: 8mm; /* Tighter margin */
+                border-bottom: 1px solid #999; /* Ensure border prints well */
+                padding-bottom: 4mm;
+            }
+            .report-header h1 { font-size: 10.5pt; }
+            .report-header p { font-size: 7.5pt; }
+
+            .report-title {
+                margin-bottom: 6mm;
+                border-bottom: 2px solid #777; /* Darker border for print */
+                padding-bottom: 2.5mm;
+            }
+            .patient-info-section {
+                margin-bottom: 6mm;
+                padding: 4mm 0;
+                font-size: 9.5pt;
+                line-height: 1.3;
+            }
+            .patient-info-section p { margin: 1.5px 0; }
+            .patient-info-section .authority-note { font-size: 6.5pt; margin-top: 2mm;}
+
+            .sessions-table-container { margin-bottom: 8mm; }
+            .sessions-table { font-size: 8.5pt; }
+            .sessions-table th,
+            .sessions-table td {
+                border-color: #666; /* Even darker borders for print */
+                padding: 4px 6px;
+            }
+            .sessions-table th { background-color: #c0c0c0; }
+            .sessions-table tr:nth-child(even) { background-color: #f5f5f5; }
+
+            .additional-note {
+                margin-top: 8mm;
+                font-size: 8.5pt;
+                line-height: 1.3;
+            }
+            .report-footer {
+                margin-top: 12mm;
+                font-size: 9pt;
+            }
+            .report-footer div {
+                border-top: 1px dashed #777;
+                padding-top: 8mm;
+            }
+            .report-footer div:not(:last-child) {
+                margin-left: 8mm; /* Adjust spacing */
+            }
+
+            @page {
+                size: A4 portrait;
+                margin: 4mm; /* Tighter margins for print */
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="report-container">
+        <div class="report-header">
+            <div class="col right-align">
+                <div class="right-block">
+                    <img src="images/logo.png" alt="شعار الهيئة" class="logo">
+                    <div class="text-content">
+                        <h1>الهيئة العامة للرعاية الصحية</h1>
+                        <p>فرع الأقصر</p>
+						<p> مستشفى طيبة التخصصى</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col left-align" style="padding-top: 5mm;">
+                <h1>General Authority for Healthcare</h1>
+                <p>Luxor Branch</p>
+				<p>Tiba Specialized Hospital</p>
+            </div>
+        </div>
+        <h2 class="report-title">إلى من يهمه الأمر</h2>
+
+        <div class="patient-info-section">
+    <p>مرسل لسيادتكم بيان بعدد وبتواريخ جلسات الغسيل الكلوي</p>
+    <p>عن شهر: <strong id="report-month-display">_______</strong></p>
+    <p>للمريض / <strong id="patient-name-display">_______</strong><span>&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp</span>  الرقم الطبى  / <strong id="patient-medical-id-display">_______</strong>&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp الرقم القومى  / <strong id="patient-national_id">_______</strong></p>
+    <p>والذي يعاني من فشل كلوي مزمن ويعالج بالإعاشة على جلسات الاستصفاء الدموي المتكرر وذلك حسب البيانات التالية:</p>
+   
+</div>
+
+        <div class="sessions-table-container">
+            <table class="sessions-table">
+                <thead>
+                    <tr>
+                        <th>م</th>
+                        <th>اليوم</th>
+                        <th>التاريخ</th>
+                        <th class="notes-cell">ملاحظات</th>
+                    </tr>
+                </thead>
+                <tbody id="sessions-table-body">
+                    <tr><td colspan="4" style="text-align: center;">جاري تحميل بيانات الجلسات...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <p class="additional-note">
+            علماً بأن حالته الصحية تستدعي وجود سيارة خاصة مع مرافق.
+        </p>
+
+        <div class="report-footer">
+            <div class="signature-right">
+                <p>المختص</p>
+            </div>
+            <div class="signature-center">
+            
+                <p><strong>رئيس الوحدة</strong></p>
+            </div>
+            <div class="signature-left">
+            
+                <p><strong>مدير عام المستشفى</strong></p>
+            </div>
+        </div>
+    </div>
+
+<<script>
+    // Helper function to get day of the week in Arabic
+    function getArabicDay(dateString) {
+        // Ensure dateString is valid (YYYY-MM-DD)
+        if (!dateString || typeof dateString !== 'string') return '';
+        const date = new Date(dateString + 'T00:00:00'); // Add T00:00:00 to avoid timezone issues
+        if (isNaN(date.getTime())) return ''; // Return empty if date is invalid
+
+        const options = { weekday: 'long' };
+        return date.toLocaleDateString('ar-EG', options);
+    }
+
+    async function loadReportData() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const patientId = urlParams.get('id');
+        const month = urlParams.get('month'); // Букмекерлар-MM format
+
+        if (!patientId || !month) {
+            document.getElementById('sessions-table-body').innerHTML = '<tr><td colspan="4" style="color: red; text-align: center;">خطأ: لم يتم تحديد المريض أو الشهر.</td></tr>';
+            // Also hide other dynamic content if there's an error
+            document.getElementById('report-month-display').textContent = 'خطأ';
+            document.getElementById('patient-name-display').textContent = 'خطأ';
+            document.getElementById('patient-medical-id-display').textContent = 'خطأ';
+			document.getElementById('patient-national_id').textContent = 'خطأ';
+
+            return;
+        }
+
+        try {
+            // Fetch patient details
+            const patientRes = await fetch(`/api/patients/${patientId}`);
+            if (!patientRes.ok) throw new Error('فشل جلب بيانات المريض');
+            const patient = await patientRes.json();
+
+            // Fetch sessions for the specific patient and month
+            const sessionsRes = await fetch(`/api/sessions/patient/${patientId}?month=${month}`);
+            if (!sessionsRes.ok) throw new Error('فشل جلب جلسات المريض.');
+            const sessions = await sessionsRes.json();
+
+            // Populate Patient Info Section
+            // For month display, format it to show full month name and year (e.g., يوليو 2025)
+            const monthDate = new Date(`${month}-01T00:00:00`); // Create a date object for the first day of the month
+            document.getElementById('report-month-display').textContent = monthDate.toLocaleDateString('ar-EG', { year: 'numeric', month: 'long' });
+            document.getElementById('patient-name-display').textContent = patient.name || 'غير معروف';
+            document.getElementById('patient-medical-id-display').textContent = patient.medical_id || 'غير معروف';
+			document.getElementById('patient-national_id').textContent = patient.national_id || 'غير معروف';
+            
+
+            // Populate Sessions Table
+            const sessionsTableBody = document.getElementById('sessions-table-body');
+            sessionsTableBody.innerHTML = ''; // Clear loading message
+
+            // Generate 15 empty rows initially
+            const totalRows = 15;
+            const sortedSessions = sessions.sort((a, b) => new Date(a.session_date) - new Date(b.session_date));
+
+            for (let i = 0; i < totalRows; i++) {
+                const row = document.createElement('tr');
+                const session = sortedSessions[i]; // Get session if it exists for this index
+
+                let dayOfWeek = '';
+                let sessionDateFormatted = '';
+                let notes = '';
+
+                if (session) {
+                    const sessionDate = new Date(session.session_date + 'T00:00:00'); 
+                    sessionDateFormatted = sessionDate.toLocaleDateString('ar-EG', { year: 'numeric', month: '2-digit', day: '2-digit' });
+                    dayOfWeek = getArabicDay(session.session_date);
+                    notes = session.notes || '';
+                }
+
+                row.innerHTML = `
+                    <td>${i + 1}</td>
+                    <td>${dayOfWeek}</td>
+                    <td>${sessionDateFormatted}</td>
+                    <td class="notes-cell"></td>
+                `;
+                sessionsTableBody.appendChild(row);
+            }
+
+            // Optional: Trigger print dialog after content loads
+            window.print();
+
+        } catch (error) {
+            console.error('Error generating report:', error);
+            document.getElementById('sessions-table-body').innerHTML = `<tr><td colspan="4" style="color: red; text-align: center;">حدث خطأ أثناء تحميل التقرير: ${error.message}</td></tr>`;
+            // Also update patient info display to show error
+            document.getElementById('report-month-display').textContent = 'خطأ في التحميل';
+            document.getElementById('patient-name-display').textContent = 'خطأ في التحميل';
+            document.getElementById('patient-medical-id-display').textContent = 'خطأ في التحميل';
+			document.getElementById('patient-national_id').textContent = 'خطأ في التحميل';
+         
+        }
+    }
+	
+    // Helper function to get day of the week in Arabic
+    function getArabicDay(dateString) {
+        // Ensure dateString is valid (YYYY-MM-DD)
+        if (!dateString || typeof dateString !== 'string') return '';
+        const date = new Date(dateString + 'T00:00:00'); // Add T00:00:00 to avoid timezone issues
+        if (isNaN(date.getTime())) return ''; // Return empty if date is invalid
+
+        const options = { weekday: 'long' };
+        return date.toLocaleDateString('ar-EG', options);
+    }
+
+    async function loadReportData() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const patientId = urlParams.get('id');
+        const month = urlParams.get('month'); // Букмекерлар-MM format
+
+        if (!patientId || !month) {
+            document.getElementById('sessions-table-body').innerHTML = '<tr><td colspan="4" style="color: red; text-align: center;">خطأ: لم يتم تحديد المريض أو الشهر.</td></tr>';
+            // Also hide other dynamic content if there's an error
+            document.getElementById('report-month-display').textContent = 'خطأ';
+            document.getElementById('patient-name-display').textContent = 'خطأ';
+            document.getElementById('patient-medical-id-display').textContent = 'خطأ';
+			document.getElementById('patient-national_id').textContent = 'خطأ';
+
+            return;
+        }
+
+        try {
+            // Fetch patient details
+            const patientRes = await fetch(`/api/patients/${patientId}`);
+            if (!patientRes.ok) throw new Error('فشل جلب بيانات المريض');
+            const patient = await patientRes.json();
+
+            // Fetch sessions for the specific patient and month
+            const sessionsRes = await fetch(`/api/sessions/patient/${patientId}?month=${month}`);
+            if (!sessionsRes.ok) throw new Error('فشل جلب جلسات المريض.');
+            const sessions = await sessionsRes.json();
+
+            // Populate Patient Info Section
+            // For month display, format it to show full month name and year (e.g., يوليو 2025)
+            const monthDate = new Date(`${month}-01T00:00:00`); // Create a date object for the first day of the month
+            document.getElementById('report-month-display').textContent = monthDate.toLocaleDateString('ar-EG', { year: 'numeric', month: 'long' });
+            document.getElementById('patient-name-display').textContent = patient.name || 'غير معروف';
+            document.getElementById('patient-medical-id-display').textContent = patient.medical_id || 'غير معروف';
+			document.getElementById('patient-national_id').textContent = patient.national_id || 'غير معروف';
+
+
+            // Populate Sessions Table
+            const sessionsTableBody = document.getElementById('sessions-table-body');
+            sessionsTableBody.innerHTML = ''; // Clear loading message
+
+            const sortedSessions = sessions.sort((a, b) => new Date(a.session_date) - new Date(b.session_date));
+            const minRows = 15; // Minimum number of rows to display
+
+            // Add actual sessions
+            sortedSessions.forEach((session, index) => {
+                const row = document.createElement('tr');
+                const sessionDate = new Date(session.session_date + 'T00:00:00'); 
+                const formattedDate = sessionDate.toLocaleDateString('ar-EG', { year: 'numeric', month: '2-digit', day: '2-digit' });
+                const dayOfWeek = getArabicDay(session.session_date);
+                const notes = session.notes || '';
+
+                row.innerHTML = `
+                    <td>${index + 1}</td>
+                    <td>${dayOfWeek}</td>
+                    <td>${formattedDate}</td>
+                    <td class="notes-cell"></td>
+                `;
+                sessionsTableBody.appendChild(row);
+            });
+
+            // Add empty rows if less than minRows
+           /* if (sortedSessions.length < minRows) {
+                for (let i = sortedSessions.length; i < minRows; i++) {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${i + 1}</td>
+                        <td></td>
+                        <td></td>
+                        <td class="notes-cell"></td>
+                    `;
+                    sessionsTableBody.appendChild(row);
+                }
+            }*/
+
+
+            // Optional: Trigger print dialog after content loads
+           // window.print();
+
+        } catch (error) {
+            console.error('Error generating report:', error);
+            document.getElementById('sessions-table-body').innerHTML = `<tr><td colspan="4" style="color: red; text-align: center;">حدث خطأ أثناء تحميل التقرير: ${error.message}</td></tr>`;
+            // Also update patient info display to show error
+            document.getElementById('report-month-display').textContent = 'خطأ في التحميل';
+            document.getElementById('patient-name-display').textContent = 'خطأ في التحميل';
+            document.getElementById('patient-medical-id-display').textContent = 'خطأ في التحميل';
+
+        }
+    }
+
+    // Load data when the page is ready
+    document.addEventListener('DOMContentLoaded', loadReportData);
+
+
+    // Load data when the page is ready
+    document.addEventListener('DOMContentLoaded', loadReportData);
+</script>
+</body>
+</html>

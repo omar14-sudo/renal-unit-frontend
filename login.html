@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>تسجيل الدخول - نظام إدارة وحدة الكلى</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: var(--bg-color);
+        }
+        .login-container {
+            width: 100%;
+            max-width: 400px;
+            padding: 40px;
+            background-color: var(--card-bg);
+            border-radius: var(--border-radius-medium);
+            box-shadow: var(--shadow-large);
+            text-align: center;
+        }
+        .login-container h1 {
+            margin-bottom: 10px;
+            font-size: 24px;
+        }
+        .login-container p {
+            margin-bottom: 30px;
+            color: var(--text-muted);
+        }
+        .form-group {
+            margin-bottom: 20px;
+            text-align: right;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+        .form-group input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--border-radius-small);
+            font-size: 16px;
+        }
+        #error-message {
+            color: var(--danger-color);
+            margin-bottom: 15px;
+            min-height: 20px;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <h1>تسجيل الدخول</h1>
+        <p>مرحبًا بك مجددًا في نظام إدارة وحدة الكلى</p>
+        <form id="loginForm">
+            <div id="error-message"></div>
+            <div class="form-group">
+                <label for="username">اسم المستخدم</label>
+                <input type="text" id="username" required>
+            </div>
+            <div class="form-group">
+                <label for="password">كلمة المرور</label>
+                <input type="password" id="password" required>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width: 100%;">دخول</button>
+        </form>
+    </div>
+
+<script>
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const username = document.getElementById('username').value;
+        const password = document.getElementById('password').value;
+        const errorMessageDiv = document.getElementById('error-message');
+        
+        errorMessageDiv.textContent = ''; // مسح أي رسائل خطأ سابقة
+
+        try {
+            const res = await fetch('/api/users/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+
+            const result = await res.json();
+
+            if (!res.ok) {
+                throw new Error(result.error || 'فشل تسجيل الدخول.');
+            }
+
+            // إذا نجح تسجيل الدخول
+            // 1. تخزين التوكن في التخزين المحلي للمتصفح
+            localStorage.setItem('authToken', result.token);
+            
+            // 2. توجيه المستخدم إلى الصفحة الرئيسية
+            window.location.href = 'index.html';
+
+        } catch (err) {
+            errorMessageDiv.textContent = err.message;
+        }
+    });
+</script>
+</body>
+</html>

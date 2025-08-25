@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>إدارة المستخدمين</title>
+    <script src="vendor/feather.min.js"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="/js/auth.js"></script>
+    <style>
+        /* يمكنك إضافة أي أنماط خاصة هنا إذا أردت */
+    </style>
+</head>
+<body>
+    <header class="main-header" id="header-placeholder"></header>
+    <main class="main-content">
+        <div class="container">
+            <div id="admin-content" style="display: none;">
+                <div class="page-header">
+                    <h1>إدارة المستخدمين</h1>
+                    <div class="header-actions">
+                        <button class="btn btn-primary" onclick="openUserModal()"><i data-feather="plus"></i> إضافة مستخدم جديد</button>
+                    </div>
+                </div>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>الاسم الكامل</th>
+                                <th>اسم المستخدم</th>
+                                <th>الدور</th>
+                                <th>الحالة</th>
+                                <th class="actions-cell">إجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="usersBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div id="access-denied" style="display: none; text-align: center; padding: 50px;">
+                <h2><i data-feather="slash"></i> الوصول مرفوض</h2>
+                <p>ليس لديك الصلاحية للوصول إلى هذه الصفحة.</p>
+            </div>
+        </div>
+    </main>
+    <footer class="main-footer" id="footer-placeholder"></footer>
+    <div id="main-modal" class="modal"></div>
+    <div id="toast" class="toast"></div>
+
+<script>
+    // --- دوال مساعدة ---
+    function showToast(message, isError = false) { /* ... */ }
+    function closeModal() { modal.classList.remove('show'); modal.innerHTML = ''; }
+    
+    // دالة لفك تشفير التوكن والحصول على بيانات المستخدم
+    function getUserFromToken() {
+        const token = localStorage.getItem('authToken');
+        if (!token) return null;
+        try {
+            const payload = JSON.parse(atob(token.split('.')[1]));
+            return payload;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    // دالة لإنشاء طلبات API مع إرسال التوكن
+    async function fetchWithAuth(url, options = {}) {
+        const token = localStorage.getItem('authToken');
+        const headers = {
+            'Content-Type': 'application/json',
+            ...options.headers,
+            'Authorization': `Bearer ${token}`
+        };
+        return fetch(url, { ...options, headers });
+    }
+
+    // --- دوال إدارة المستخدمين ---
+    async function loadUsers() {
+        try {
+            const res = await fetchWithAuth('/api/users');
+            if (!res.ok) throw new Error('فشل جلب المستخدمين');
+            const users = await res.json();
+            const tbody = document.getElementById('usersBody');
+            tbody.innerHTML = '';
+            users.forEach(user => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${user.full_name}</td>
+                    <td>${user.username}</td>
+                    <td>${user.role}</td>
+                    <td><span class="status-badge ${user.is_active ? 'status-active' : 'status-expired'}">${user.is_active ? 'نشط' : 'غير نشط'}</span></td>
+                    <td class="actions-cell">
+                        <div class="actions-container">
+                            <button class="actions-btn" title="تعديل" onclick='openUserModal(${JSON.stringify(user)})'><i data-feather="edit-2"></i></button>
+                            ${user.id !== 1 ? `<button class="actions-btn" title="حذف" onclick='confirmDeleteUser(${user.id}, "${user.full_name}")'><i data-feather="trash-2"></i></button>` : ''}
+                        </div>
+                    </td>`;
+                tbody.appendChild(row);
+            });
+            feather.replace();
+        } catch (err) {
+            showToast(err.message, true);
+        }
+    }
+
+    function openUserModal(user = null) {
+        const isEdit = user !== null;
+        const modalTitle = isEdit ? `تعديل المستخدم: ${user.full_name}` : 'إضافة مستخدم جديد';
+        const modalContent = `
+            <div class="modal-content">
+                <div class="modal-header"><h2>${modalTitle}</h2><button class="close-btn" onclick="closeModal()">&times;</button></div>
+                <form id="userForm">
+                    <input type="hidden" id="userId" value="${isEdit ? user.id : ''}">
+                    <div class="form-group"><label>الاسم الكامل*</label><input type="text" id="full_name" value="${isEdit ? user.full_name : ''}" required></div>
+                    <div class="form-group"><label>اسم المستخدم*</label><input type="text" id="username" value="${isEdit ? user.username : ''}" ${isEdit ? 'disabled' : ''} required></div>
+                    <div class="form-group"><label>كلمة المرور ${isEdit ? '(اتركها فارغة لعدم التغيير)' : '*'}</label><input type="password" id="password" ${isEdit ? '' : 'required'}></div>
+                    <div class="form-group">
+                        <label>الدور*</label>
+                        <select id="role" required>
+                            <option value="admin" ${isEdit && user.role === 'admin' ? 'selected' : ''}>مدير</option>
+                            <option value="doctor" ${isEdit && user.role === 'doctor' ? 'selected' : ''}>طبيب</option>
+                            <option value="nurse" ${isEdit && user.role === 'nurse' ? 'selected' : ''}>ممرض</option>
+                            <option value="clerk" ${isEdit && user.role === 'clerk' ? 'selected' : ''}>إداري</option>
+                        </select>
+                    </div>
+                    ${isEdit ? `
+                    <div class="form-group">
+                        <label>الحالة</label>
+                        <select id="is_active">
+                            <option value="1" ${user.is_active ? 'selected' : ''}>نشط</option>
+                            <option value="0" ${!user.is_active ? 'selected' : ''}>غير نشط</option>
+                        </select>
+                    </div>` : ''}
+                    <button type="submit" class="btn btn-primary" style="width:100%">${isEdit ? 'حفظ التعديلات' : 'إنشاء المستخدم'}</button>
+                </form>
+            </div>`;
+        document.getElementById('main-modal').innerHTML = modalContent;
+        document.getElementById('main-modal').classList.add('show');
+        document.getElementById('userForm').addEventListener('submit', handleUserFormSubmit);
+    }
+
+    async function handleUserFormSubmit(e) {
+        e.preventDefault();
+        const userId = document.getElementById('userId').value;
+        const isEdit = !!userId;
+        const data = {
+            full_name: document.getElementById('full_name').value,
+            username: document.getElementById('username').value,
+            password: document.getElementById('password').value,
+            role: document.getElementById('role').value,
+            is_active: isEdit ? document.getElementById('is_active').value : 1
+        };
+        if (isEdit && !data.password) delete data.password;
+
+        const url = isEdit ? `/api/users/${userId}` : '/api/users';
+        const method = isEdit ? 'PUT' : 'POST';
+
+        try {
+            const res = await fetchWithAuth(url, { method, body: JSON.stringify(data) });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.error);
+            showToast(result.message);
+            closeModal();
+            loadUsers();
+        } catch (err) {
+            showToast(err.message, true);
+        }
+    }
+
+    async function confirmDeleteUser(id, name) {
+        if (confirm(`هل أنت متأكد من رغبتك في حذف المستخدم: ${name}؟ لا يمكن التراجع عن هذا الإجراء.`)) {
+            try {
+                const res = await fetchWithAuth(`/api/users/${id}`, { method: 'DELETE' });
+                const result = await res.json();
+                if (!res.ok) throw new Error(result.error);
+                showToast(result.message);
+                loadUsers();
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+    }
+
+    // --- دالة التحميل الرئيسية ---
+    document.addEventListener('DOMContentLoaded', () => {
+        checkAuth(); // التأكد من أن المستخدم مسجل دخوله
+
+        const currentUser = getUserFromToken();
+        
+        // التحقق من صلاحية المدير
+        if (currentUser && currentUser.role === 'admin') {
+            document.getElementById('admin-content').style.display = 'block';
+            Promise.all([
+                fetch('includes/header.html').then(res => res.text()),
+                fetch('includes/footer.html').then(res => res.text())
+            ]).then(([headerHtml, footerHtml]) => {
+                document.getElementById('header-placeholder').innerHTML = headerHtml;
+                document.getElementById('footer-placeholder').innerHTML = footerHtml;
+                feather.replace();
+                // ✅ إضافة رابط إدارة المستخدمين إلى الهيدر
+                const navLinks = document.querySelector('.nav-links');
+                if (navLinks) {
+                    navLinks.innerHTML += '<li><a href="users.html"><i data-feather="users"></i><span>إدارة المستخدمين</span></a></li>';
+                    feather.replace();
+                }
+            });
+            loadUsers();
+        } else {
+            document.getElementById('access-denied').style.display = 'block';
+            feather.replace();
+        }
+    });
+</script>
+</body>
+</html>

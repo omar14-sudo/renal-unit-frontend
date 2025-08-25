@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>تسجيل الجلسات اليومي الذكي</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="vendor/feather.min.js"></script>
+    <style>
+        .page-container { padding: 25px; background-color: var(--card-bg); border-radius: var(--border-radius-medium); }
+        .controls-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 20px; padding-bottom: 20px; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); }
+        .date-selector { display: flex; align-items: center; gap: 10px; }
+        .date-selector input[type="date"] { padding: 8px; border-radius: 5px; border: 1px solid var(--border-color); font-size: 1rem; }
+        .main-layout { display: grid; grid-template-columns: 3fr 1fr; gap: 25px; }
+        .shift-groups-area, .unscheduled-area { border: 1px solid var(--border-color); border-radius: 8px; padding: 15px; }
+        .shift-group, .unscheduled-list-container { margin-bottom: 20px; }
+        .list-box h3 { margin-top: 0; padding-bottom: 10px; border-bottom: 1px solid var(--border-color); font-size: 1.2rem; display: flex; justify-content: space-between; align-items: center; }
+        .patient-count { background: var(--primary-light); color: var(--primary-color); padding: 2px 8px; border-radius: 10px; font-size: 0.9rem; }
+        .patient-list { list-style: none; padding: 0; margin: 0; min-height: 100px; background-color: #f8f9fa; border-radius: 5px; padding: 5px; transition: background-color 0.3s; }
+        .patient-item { padding: 10px; border-radius: 5px; margin-bottom: 8px; background-color: white; box-shadow: var(--shadow-light); cursor: grab; transition: background-color 0.2s; border: 1px solid #ddd; }
+        .patient-item:active { cursor: grabbing; }
+        .patient-item.dragging { opacity: 0.5; }
+        .patient-header { display: flex; align-items: center; gap: 10px; }
+        .patient-header label { flex-grow: 1; display: flex; align-items: center; gap: 8px; }
+        .patient-details { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #eee; }
+        .patient-details select, .patient-details input { width: 100%; padding: 5px; border-radius: 4px; border: 1px solid #ccc; font-size: 14px; }
+        .patient-details select.conflict { border-color: red !important; box-shadow: 0 0 5px rgba(255,0,0,0.5) !important; }
+        .droppable-area.drag-over { background-color: var(--success-light); border: 2px dashed var(--success-color); }
+        .unscheduled-controls { display:flex; gap:10px; margin-top:10px; }
+    </style>
+</head>
+<body>
+    <header class="main-header" id="header-placeholder"></header>
+    <main class="main-content">
+        <div class="container">
+            <div class="page-container">
+                <div class="controls-header">
+                    <div>
+                        <h2>تسجيل الجلسات اليومي </h2>
+                        <p class="text-muted">يقوم النظام تلقائياً بعرض المرضى المجدولين. يمكنك تعديل القائمة ثم الحفظ.</p>
+                    </div>
+                    <div class="date-selector">
+                        <label for="session-date">اختر اليوم:</label>
+                        <input type="date" id="session-date">
+                    </div>
+					 <a href="manage-sessions.html" class="btn btn-secondary btn-lg"><i data-feather="calendar"></i> الذهاب  لادارة الجلسات</a>
+					 <a href="weekly-schedule.html" class="btn btn-secondary btn-lg"><i data-feather="calendar"></i> الذهاب للجدولة الأسبوعية</a>
+					 <a href="monthly-rosterP.html" class="btn btn-secondary btn-lg"><i data-feather="calendar"></i> الجدول الشهرى</a>
+					 <a href="missed-sessions-report.html" class="btn btn-info">تقرير المتغيبين</a>
+				    <button class="btn btn-primary" id="save-changes-btn"><i data-feather="save"></i> حفظ كل الجلسات</button>
+                </div>
+
+                <div class="main-layout">
+                    <div class="shift-groups-area">
+                        <div id="shift-group-1" class="shift-group list-box"><h3 class="droppable-area" data-shift="1">الوردية الصباحية (شفت 1) <span class="patient-count">0</span></h3><ul class="patient-list"></ul></div>
+                        <div id="shift-group-2" class="shift-group list-box"><h3 class="droppable-area" data-shift="2">الوردية المسائية (شفت 2) <span class="patient-count">0</span></h3><ul class="patient-list"></ul></div>
+                        <div id="shift-group-3" class="shift-group list-box"><h3 class="droppable-area" data-shift="3">وردية السهرة (شفت 3) <span class="patient-count">0</span></h3><ul class="patient-list"></ul></div>
+                        <div id="shift-group-4" class="shift-group list-box"><h3 class="droppable-area" data-shift="4">وردية رابعة (شفت 4) <span class="patient-count">0</span></h3><ul class="patient-list"></ul></div>
+                    </div>
+                    <div class="unscheduled-area list-box">
+                        <h3>مرضى غير مجدولين <span class="patient-count">0</span></h3>
+                        <input type="search" id="unscheduled-search" placeholder="بحث..." style="margin-bottom: 10px; width: 100%; padding: 8px;">
+                        <div class="unscheduled-list-container droppable-area" data-shift="unscheduled" style="max-height: 50vh; overflow-y: auto;">
+                            <ul id="unscheduled-list" class="patient-list"></ul>
+                        </div>
+                        <div class="unscheduled-controls">
+                            <button class="btn btn-secondary btn-sm" id="bulk-add-btn">إضافة المحدد</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+    <footer class="main-footer" id="footer-placeholder"></footer>
+    <div id="toast" class="toast"></div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    Promise.all([
+        fetch('includes/header.html').then(res => res.text()),
+        fetch('includes/footer.html').then(res => res.text())
+    ]).then(([headerHtml, footerHtml]) => {
+        document.getElementById('header-placeholder').innerHTML = headerHtml;
+        document.getElementById('footer-placeholder').innerHTML = footerHtml;
+        feather.replace();
+        initializeApp();
+    });
+
+    let allMachines = [];
+    let allPatientsData = [];
+    let draggedItem = null;
+
+    async function initializeApp() {
+        const sessionDateInput = document.getElementById('session-date');
+        sessionDateInput.value = new Date().toISOString().split('T')[0];
+        
+        await loadAllMachines();
+        await loadDailySchedule();
+
+        sessionDateInput.addEventListener('change', loadDailySchedule);
+        document.getElementById('save-changes-btn').addEventListener('click', saveChanges);
+        document.getElementById('unscheduled-search').addEventListener('input', filterUnscheduledList);
+        document.getElementById('bulk-add-btn').addEventListener('click', bulkAddUnscheduled);
+        setupDragDropListeners();
+    }
+
+    async function loadAllMachines() {
+        try {
+            const res = await fetch('/api/machines?all=true');
+            allMachines = await res.json();
+        } catch (err) {
+            showToast('فشل تحميل قائمة الماكينات.', true);
+        }
+    }
+
+    async function loadDailySchedule() {
+        const date = document.getElementById('session-date').value;
+        if (!date) return;
+        document.querySelectorAll('.patient-list').forEach(list => list.innerHTML = '<li>جاري التحميل...</li>');
+        try {
+            const res = await fetch(`/api/schedule/daily?date=${date}`);
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error);
+            allPatientsData = [...data.scheduledPatients, ...data.unscheduledPatients];
+            renderScheduledPatients(data.scheduledPatients);
+            renderUnscheduledPatients(data.unscheduledPatients);
+        } catch (err) {
+            showToast(`فشل تحميل الجدول: ${err.message}`, true);
+        }
+    }
+
+    function renderScheduledPatients(patients) {
+        document.querySelectorAll('.shift-groups-area .patient-list').forEach(list => list.innerHTML = '');
+        patients.forEach(patient => {
+            const shift = patient.shift || '1';
+            const listContainer = document.querySelector(`.shift-group[id="shift-group-${shift}"] .patient-list`);
+            if (listContainer) {
+                listContainer.appendChild(createPatientElement(patient, true));
+            }
+        });
+        updateAllCounts();
+    }
+
+    function renderUnscheduledPatients(patients) {
+        const listContainer = document.getElementById('unscheduled-list');
+        listContainer.innerHTML = '';
+        patients.forEach(patient => {
+            listContainer.appendChild(createPatientElement(patient, false));
+        });
+        updateAllCounts();
+    }
+
+    function createPatientElement(patient, isScheduled) {
+        const machineOptions = allMachines.map(m => `<option value="${m.id}">${m.serial_number} (${m.ward || ''})</option>`).join('');
+        const patientInfo = allPatientsData.find(p => p.id === patient.id);
+        const li = document.createElement('li');
+        li.className = 'patient-item';
+        li.dataset.patientId = patient.id;
+        li.dataset.scheduledDays = (patientInfo && patientInfo.dialysis_days) ? patientInfo.dialysis_days : '';
+        li.draggable = true;
+        li.innerHTML = `
+            <div class="patient-header">
+                <input type="checkbox" id="patient-${patient.id}" ${isScheduled ? 'checked' : ''}>
+                <label for="patient-${patient.id}">${patient.name} (${patient.medical_id})</label>
+            </div>
+            <div class="patient-details" style="display: ${isScheduled ? 'grid' : 'none'};">
+                <select class="machine-select"><option value="">اختر ماكينة...</option>${machineOptions}</select>
+                <input type="number" class="machine-hours" value="4.0" step="0.5" min="0">
+            </div>`;
+        li.querySelector('input[type="checkbox"]').addEventListener('change', e => togglePatientDetails(li, e.target.checked));
+        li.addEventListener('dragstart', e => { draggedItem = e.target; setTimeout(() => e.target.classList.add('dragging'), 0); });
+        li.addEventListener('dragend', e => e.target.classList.remove('dragging'));
+        li.querySelector('.machine-select').addEventListener('change', checkMachineConflicts);
+        return li;
+    }
+
+    function setupDragDropListeners() {
+        document.querySelectorAll('.droppable-area').forEach(area => {
+            area.addEventListener('dragover', e => { e.preventDefault(); area.classList.add('drag-over'); });
+            area.addEventListener('dragleave', () => area.classList.remove('drag-over'));
+            area.addEventListener('drop', e => {
+                e.preventDefault();
+                area.classList.remove('drag-over');
+                if (draggedItem) {
+                    const targetList = area.matches('.patient-list') ? area : (area.nextElementSibling.matches('.patient-list') ? area.nextElementSibling : area.querySelector('.patient-list'));
+                    const isScheduledArea = !!targetList.closest('.shift-groups-area');
+                    
+                    if (isScheduledArea) {
+                        const date = new Date(document.getElementById('session-date').value);
+                        const dayMapping = { 0: 'Sun', 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat' };
+                        const dayShortName = dayMapping[date.getDay()];
+                        const scheduledDays = draggedItem.dataset.scheduledDays;
+                        if (scheduledDays && !scheduledDays.includes(dayShortName)) {
+                            if (!confirm(`تنبيه: هذا المريض غير مجدول في هذا اليوم. هل أنت متأكد من إضافته؟`)) return;
+                        }
+                    }
+                    targetList.appendChild(draggedItem);
+                    togglePatientDetails(draggedItem, isScheduledArea);
+                    updateAllCounts();
+                    checkMachineConflicts();
+                }
+            });
+        });
+    }
+
+    function togglePatientDetails(item, show) {
+        item.querySelector('input[type="checkbox"]').checked = show;
+        item.querySelector('.patient-details').style.display = show ? 'grid' : 'none';
+    }
+
+    function bulkAddUnscheduled() {
+        const selected = document.querySelectorAll('#unscheduled-list input[type="checkbox"]:checked');
+        if (selected.length === 0) {
+            showToast('الرجاء تحديد مريض واحد على الأقل.', true); return;
+        }
+        const shift = prompt("أدخل رقم الوردية (1, 2, 3, 4) لإضافة المرضى إليها:", "1");
+        if (shift && ['1', '2', '3', '4'].includes(shift)) {
+            const targetList = document.querySelector(`.shift-group[id="shift-group-${shift}"] .patient-list`);
+            selected.forEach(cb => {
+                const item = cb.closest('.patient-item');
+                targetList.appendChild(item);
+                togglePatientDetails(item, true);
+            });
+            updateAllCounts();
+            checkMachineConflicts();
+        } else if(shift) {
+            showToast('رقم وردية غير صالح.', true);
+        }
+    }
+
+    function checkMachineConflicts() {
+        document.querySelectorAll('.shift-group').forEach(group => {
+            const machineSelections = new Map();
+            group.querySelectorAll('.patient-item').forEach(item => {
+                const checkbox = item.querySelector('input[type="checkbox"]');
+                const select = item.querySelector('.machine-select');
+                select.classList.remove('conflict');
+                if (checkbox.checked) {
+                    const machineId = select.value;
+                    if (machineId) {
+                        if (!machineSelections.has(machineId)) machineSelections.set(machineId, []);
+                        machineSelections.get(machineId).push(select);
+                    }
+                }
+            });
+            for (const [machineId, selects] of machineSelections.entries()) {
+                if (selects.length > 1) selects.forEach(s => s.classList.add('conflict'));
+            }
+        });
+    }
+
+    function filterUnscheduledList() {
+        const filter = document.getElementById('unscheduled-search').value.toLowerCase();
+        document.querySelectorAll('#unscheduled-list .patient-item').forEach(item => {
+            item.style.display = item.querySelector('label').textContent.toLowerCase().includes(filter) ? '' : 'none';
+        });
+    }
+    
+    function updateAllCounts() {
+        document.querySelectorAll('.list-box').forEach(box => {
+            box.querySelector('.patient-count').textContent = box.querySelectorAll('.patient-item').length;
+        });
+    }
+
+    function showToast(message, isError = false) {
+        const toastDiv = document.getElementById("toast");
+        toastDiv.textContent = message;
+        toastDiv.className = "toast show";
+        toastDiv.style.backgroundColor = isError ? 'var(--danger-color)' : 'var(--success-color)';
+        setTimeout(() => { toastDiv.className = toastDiv.className.replace("show", ""); }, 3000);
+    }
+    
+    async function saveChanges() {
+        const sessionDate = document.getElementById('session-date').value;
+        const sessionsToSave = [];
+        let validationError = false;
+
+        document.querySelectorAll('.shift-groups-area .patient-item').forEach(item => {
+            const checkbox = item.querySelector('input[type="checkbox"]');
+            if (checkbox.checked) {
+                const machineSelect = item.querySelector('.machine-select');
+                if (machineSelect.classList.contains('conflict')) {
+                    showToast('يوجد تضارب في حجز الماكينات، يرجى المراجعة.', true);
+                    validationError = true;
+                }
+                if (!machineSelect.value) {
+                    showToast(`الرجاء اختيار ماكينة للمريض: ${item.querySelector('label').textContent}`, true);
+                    validationError = true;
+                }
+                sessionsToSave.push({
+                    patient_id: parseInt(item.dataset.patientId),
+                    shift: item.closest('.shift-group').querySelector('.droppable-area').dataset.shift,
+                    machine_id: parseInt(machineSelect.value) || null,
+                    machine_hours_operated: parseFloat(item.querySelector('.machine-hours').value) || 0
+                });
+            }
+        });
+
+        if (validationError) return;
+        if (sessionsToSave.length === 0) {
+            showToast('لم يتم تحديد أي جلسات للحفظ.', true); return;
+        }
+
+        const saveBtn = document.getElementById('save-changes-btn');
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = '<i data-feather="loader" class="spin"></i> جاري الحفظ...';
+        feather.replace();
+
+        try {
+            const res = await fetch('/api/sessions/bulk', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ session_date: sessionDate, sessions_data: sessionsToSave })
+            });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.error);
+            showToast(result.message);
+            loadDailySchedule();
+        } catch (err) {
+            showToast(`فشل حفظ الجلسات: ${err.message}`, true);
+        } finally {
+            saveBtn.disabled = false;
+            saveBtn.innerHTML = '<i data-feather="save"></i> حفظ كل الجلسات';
+            feather.replace();
+        }
+    }
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <title>طباعة كروت المتابعة</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="vendor/feather.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #0d6efd; --success-color: #198754; --bg-color: #f8f9fa; --card-bg: #ffffff;
+            --border-color: #dee2e6; --border-radius: 0.75rem; --shadow: 0 4px 12px rgba(0,0,0,0.06);
+        }
+        body { font-family: 'Tajawal', sans-serif; background-color: var(--bg-color); margin: 0; }
+        .no-print { max-width: 900px; margin: 20px auto; padding: 25px; background: var(--card-bg); box-shadow: var(--shadow); border-radius: var(--border-radius); text-align: center; }
+        .no-print input[type="month"], .no-print button { padding: 10px; font-size: 16px; border: 1px solid var(--border-color); border-radius: 8px; margin: 0 5px; vertical-align: middle; }
+        .btn { padding: 10px 20px; font-size: 16px; color: white; border: none; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+        .btn-primary { background-color: var(--primary-color); }
+        .btn-success { background-color: var(--success-color); }
+        
+        #selection-area { margin-top: 20px; text-align: right; border: 1px solid var(--border-color); border-radius: 8px; padding: 10px; }
+        .selection-list { max-height: 300px; overflow-y: auto; }
+        .selection-item { display: block; padding: 8px; border-bottom: 1px solid #eee; }
+        .selection-item:last-child { border-bottom: none; }
+        .selection-item:hover { background-color: #f8f9fa; }
+        .selection-controls { margin-top: 15px; display: flex; gap: 10px; justify-content: flex-start; border-bottom: 1px solid var(--border-color); padding-bottom: 15px; }
+        #final-print-button { margin-top: 15px; }
+        #status-message { font-weight: bold; padding: 20px; }
+    </style>
+</head>
+<body>
+    <div id="header-placeholder"></div>
+    <div class="no-print">
+        <h2>طباعة كروت المتابعة الشهرية</h2>
+        <p>هذه الأداة تقوم بإنشاء كروت متابعة للمرضى الذين لديهم جلسات مسجلة خلال الشهر المحدد فقط.</p>
+        <hr>
+        <div>
+            <label for="reportMonth"><b>الخطوة 1:</b> اختر الشهر</label>
+            <input type="month" id="reportMonth" required>
+            <button class="btn btn-primary" onclick="fetchPatientsForMonth()" id="fetch-btn">
+                <i data-feather="users"></i> جلب المرضى
+            </button>
+        </div>
+        
+        <div id="selection-area" style="display: none;">
+             <p><b>الخطوة 2:</b> حدد المرضى الذين تريد طباعة كروتهم.</p>
+             <div class="selection-controls">
+                <button class="btn" onclick="toggleSelectAll(true)">تحديد الكل</button>
+                <button class="btn" onclick="toggleSelectAll(false)">إلغاء تحديد الكل</button>
+             </div>
+             <div class="selection-list" id="patient-selection-list"></div>
+             <p><b>الخطوة 3:</b> قم بإنشاء وطباعة الكروت المحددة.</p>
+             <button class="btn btn-success" id="final-print-button" onclick="prepareAndPrint()">
+                 <i data-feather="printer"></i> إنشاء وطباعة الكروت المحددة
+             </button>
+        </div>
+        <div id="status-message"></div>
+    </div>
+
+<script>
+    let fetchedPatientsData = [];
+
+    // --- جلب قائمة المرضى للشهر المحدد ---
+    async function fetchPatientsForMonth() {
+        const monthInput = document.getElementById('reportMonth').value;
+        if (!monthInput) { alert('الرجاء اختيار الشهر أولاً.'); return; }
+        
+        const listContainer = document.getElementById('patient-selection-list');
+        const selectionArea = document.getElementById('selection-area');
+        const statusMessage = document.getElementById('status-message');
+
+        statusMessage.textContent = 'جاري التحميل...';
+        selectionArea.style.display = 'block';
+        listContainer.innerHTML = '';
+
+        try {
+            const res = await fetch(`/api/reports/monthly-cards?month=${monthInput}`);
+            fetchedPatientsData = await res.json();
+            
+            if (fetchedPatientsData.length === 0) {
+                statusMessage.textContent = 'لا يوجد مرضى لديهم جلسات مسجلة في هذا الشهر.';
+                listContainer.style.display = 'none';
+                document.querySelector('.selection-controls').style.display = 'none';
+                document.getElementById('final-print-button').style.display = 'none';
+                return;
+            }
+            
+            statusMessage.textContent = '';
+            listContainer.style.display = 'block';
+            document.querySelector('.selection-controls').style.display = 'flex';
+            document.getElementById('final-print-button').style.display = 'inline-flex';
+            
+            fetchedPatientsData.forEach(patient => {
+                listContainer.innerHTML += `
+                    <label class="selection-item">
+                        <input type="checkbox" class="patient-checkbox" value="${patient.id}" checked>
+                        ${patient.name} <span style="color:#6c757d;">(${patient.medical_id}) - ${patient.sessions.length} جلسات</span>
+                    </label>`;
+            });
+
+        } catch (err) {
+            statusMessage.textContent = '❌ فشل تحميل قائمة المرضى.';
+        }
+    }
+    
+    // --- تحديد الكل أو إلغاء التحديد ---
+    function toggleSelectAll(select) {
+        document.querySelectorAll('.patient-checkbox').forEach(cb => cb.checked = select);
+    }
+    
+    // --- تجهيز المحتوى للطباعة وفتح نافذة الطباعة ---
+    function prepareAndPrint() {
+        const selectedCheckboxes = document.querySelectorAll('.patient-checkbox:checked');
+        if (selectedCheckboxes.length === 0) {
+            alert('الرجاء تحديد مريض واحد على الأقل.'); return;
+        }
+
+        const selectedIds = Array.from(selectedCheckboxes).map(cb => parseInt(cb.value));
+        const patientsToPrint = fetchedPatientsData.filter(p => selectedIds.includes(p.id));
+
+        let printHtml = '';
+        for (let i = 0; i < patientsToPrint.length; i += 2) {
+            const card1 = createCardHtml(patientsToPrint[i]);
+            const card2 = (patientsToPrint[i + 1]) ? createCardHtml(patientsToPrint[i + 1]) : '<div class="attendance-card"></div>';
+            printHtml += `<div class="a4-page"><div class="card-wrapper">${card1}${card2}</div></div>`;
+        }
+
+        const printWindow = window.open('', '_blank');
+        printWindow.document.write(`
+            <!DOCTYPE html>
+            <html dir="rtl" lang="ar">
+                <head>
+                    <title>طباعة الكروت</title>
+                    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+                    <style>
+                        body { font-family: 'Tajawal', sans-serif; margin:0; }
+                        .a4-page { page-break-after: always; height: 29.7cm; width: 21cm; padding: 1.5cm; box-sizing: border-box; }
+                        .card-wrapper { display: flex; flex-direction: column; justify-content: space-between; height: 100%; }
+                        .attendance-card { border: 1.5px solid #333; padding: 15px; display: flex; flex-direction: column; height: 12.8cm; box-sizing: border-box; overflow: hidden; }
+                        .card-official-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+                        .card-logo img { height: 45px; } .card-titles { text-align: right; line-height: 1.4; }
+                        .card-titles h4, .card-titles h5 { margin: 0; font-weight: bold; }
+                        .card-header { text-align: center; }
+                        .card-header h3 { background-color: #f2f2f2; padding: 5px; border-radius: 5px; font-size: 14px; margin: 10px 0; border: 1px solid #ddd; }
+                        .card-patient-info { display: flex; justify-content: space-between; margin-bottom: 15px; font-size: 14px; }
+                        .card-sessions-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; flex-grow: 1; }
+                        .card-sessions-table { width: 100%; border-collapse: collapse; }
+                        .card-sessions-table th, .card-sessions-table td { border: 1px solid #999; padding: 6px; text-align: center; font-size: 11px; }
+                        .card-footer { display: flex; justify-content: space-around; padding-top: 15px; margin-top: auto; font-size: 14px; font-weight: bold; }
+                        .empty-session { color: #ccc; }
+                        @page { size: A4; margin: 1cm; }
+                    </style>
+                </head>
+                <body>${printHtml}</body>
+            </html>`);
+        
+        printWindow.document.close();
+        printWindow.focus();
+        setTimeout(() => { printWindow.print(); printWindow.close(); }, 500);
+    }
+
+    // --- دالة بناء كود HTML للكارت الواحد ---
+    function createCardHtml(patient) {
+        const month = document.getElementById('reportMonth').value;
+        let sessionsHtmlCol1 = '', sessionsHtmlCol2 = '';
+        for (let i = 0; i < 16; i++) {
+            let formattedDate = `<span class="empty-session">&middot;</span>`;
+            if (patient.sessions[i]) {
+                const date = new Date(patient.sessions[i]);
+                formattedDate = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+            }
+            if (i < 8) { sessionsHtmlCol1 += `<tr><td>${i + 1}</td><td>${formattedDate}</td><td></td></tr>`; } 
+            else { sessionsHtmlCol2 += `<tr><td>${i + 1}</td><td>${formattedDate}</td><td></td></tr>`; }
+        }
+        return `
+            <div class="attendance-card">
+                <div class="card-official-header"><div class="card-logo"><img src="images/logo.png" alt="شعار"></div><div class="card-titles"><h4>الهيئة العامة للرعاية الصحية</h4><h5>فرع الأقصر</h5></div></div>
+                <div class="card-header"><h3>كارت تردد غسيل كلوى - ${new Date(month + '-01T12:00:00Z').toLocaleString('ar-EG', { month: 'long', year: 'numeric' })}</h3></div>
+                <div class="card-patient-info"><span><b>اسم المريض:</b> ${patient.name}</span><span><b>الرقم الطبى:</b> ${patient.medical_id}</span></div>
+                <div class="card-sessions-grid">
+                    <table class="card-sessions-table"><thead><tr><th>م</th><th>تاريخ الجلسة</th><th>توقيع الطبيب</th></tr></thead><tbody>${sessionsHtmlCol1}</tbody></table>
+                    <table class="card-sessions-table"><thead><tr><th>م</th><th>تاريخ الجلسة</th><th>توقيع الطبيب</th></tr></thead><tbody>${sessionsHtmlCol2}</tbody></table>
+                </div>
+                <div class="card-footer"><span>مسئولة التمريض</span><span>مدير الوحدة</span></div>
+            </div>`;
+    }
+
+    // --- تحميل المكونات الأساسية ---
+    fetch('includes/header.html').then(r => r.text()).then(d => {
+        document.getElementById('header-placeholder').innerHTML = d;
+        if(typeof feather !== 'undefined') feather.replace();
+    });
+    document.getElementById('reportMonth').valueAsDate = new Date();
+</script>
+</body>
+</html>

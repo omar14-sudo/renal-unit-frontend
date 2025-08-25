@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>تقرير متابعة وصيانة الماكينات</title>
+    <link rel="stylesheet" href="css/style.css">
+    
+    <style>
+        /* ========================================= */
+        /* || تنسيقات عامة للتقرير وعناصر الطباعة || */
+        /* ========================================= */
+        body {
+            font-family: 'Tajawal', sans-serif;
+            margin: 0;
+            padding: 10mm; /* Adjusted padding for better fit on A4 */
+            font-size: 10pt; /* Base font size */
+            color: #000; /* Black text for print clarity */
+            background-color: #f8f8f8; /* Light background for screen view */
+        }
+
+        .report-container {
+            width: 100%;
+            max-width: 210mm; /* A4 width */
+            margin: 0 auto;
+            background-color: #fff;
+            border: 1px solid #ccc; /* Border for screen view */
+            box-shadow: 0 0 10px rgba(0,0,0,0.1); /* Shadow for screen view */
+            box-sizing: border-box; /* Include padding and border in the element's total width and height */
+            padding: 15mm; /* Internal padding for content */
+        }
+
+        /* --- Report Header --- */
+        .report-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 10mm;
+            padding-bottom: 5mm;
+            border-bottom: 1px solid #ccc;
+        }
+        .report-header .col { flex-basis: 33%; text-align: center; }
+        .report-header .col.right-align { text-align: right; }
+        .report-header .col.left-align { text-align: left; }
+        .report-header h1 { font-size: 11pt; margin: 0 0 2px 0; color: #000; }
+        .report-header p { margin: 0; font-size: 8pt; color: #555; }
+        .report-header .logo { max-width: 25mm; height: auto; display: block; margin-bottom: 5px; }
+        .report-header .right-block { display: flex; align-items: center; gap: 10px; }
+        .report-header .right-block .text-content { text-align: right; }
+
+        .report-title {
+            text-align: center;
+            font-size: 14pt;
+            font-weight: 700;
+            margin-bottom: 8mm;
+            color: #000;
+            border-bottom: 2px solid #999;
+            padding-bottom: 3mm;
+        }
+
+        /* --- Report Body Sections --- */
+        .report-section {
+            margin-bottom: 8mm;
+        }
+        .report-section h3 {
+            font-size: 11pt;
+            margin-bottom: 5mm;
+            border-bottom: 1px solid #ccc;
+            padding-bottom: 2mm;
+            text-align: right;
+            color: #333;
+        }
+        
+        .machine-entry {
+            border: 1px solid #ddd;
+            padding: 5mm;
+            margin-bottom: 7mm;
+            border-radius: 3px;
+        }
+
+        /* تعديل تنسيق بيانات الماكينة */
+        .machine-info {
+            display: grid; /* استخدام Grid لتنظيم البيانات */
+            grid-template-columns: repeat(2, 1fr); /* عمودين */
+            gap: 2mm 5mm; /* مسافة بين الصفوف والأعمدة */
+            font-size: 10pt;
+            margin-bottom: 3mm;
+            padding-bottom: 2mm;
+            border-bottom: 1px dashed #eee;
+        }
+        .machine-info div {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+        }
+        .machine-info div span:first-child {
+            font-weight: bold;
+            color: #333;
+            flex-shrink: 0; /* منع العنوان من الانكماش */
+            padding-right: 5px;
+        }
+        .machine-info div span:last-child {
+            color: #000;
+            flex-grow: 1; /* السماح للقيمة بأن تأخذ المساحة المتبقية */
+            text-align: left; /* محاذاة القيمة لليسار */
+        }
+
+
+        /* إلغاء تنسيق الـ grid السابق لجداول الصيانة وجعلها تظهر تحت بعض */
+        /* .maintenance-tables-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; } */
+        
+        .maintenance-section { /* حاوية لكل جدول صيانة لضمان المسافات */
+            margin-bottom: 7mm; /* مسافة بين جدول الوقائية والعلاجية */
+        }
+
+        .maintenance-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 9pt;
+            margin-top: 3mm;
+        }
+        .maintenance-table th,
+        .maintenance-table td {
+            border: 1px solid #777;
+            padding: 4px 6px;
+            text-align: center;
+        }
+        .maintenance-table th {
+            background-color: #e0e0e0;
+            font-weight: 700;
+        }
+        .maintenance-table td.notes-cell {
+            text-align: right;
+            min-width: 40mm;
+        }
+        .maintenance-table caption { /* Title for each sub-table */
+            font-weight: bold;
+            margin-bottom: 2mm;
+            font-size: 10pt;
+            text-align: right;
+            padding-bottom: 2px;
+        }
+
+        /* --- Report Footer --- */
+        .report-footer {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 15mm;
+            font-size: 9.5pt;
+        }
+        .report-footer div { flex: 1; text-align: center; padding-top: 10mm; border-top: 1px dashed #888; }
+        .report-footer div:not(:last-child) { margin-left: 10mm; }
+
+        /* ========================================= */
+        /* || تنسيقات خاصة بالطباعة (Print Styles) || */
+        /* ========================================= */
+        @media print {
+            body {
+                margin: 0;
+                padding: 0;
+                font-size: 9pt;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+                background-color: #fff;
+            }
+            .report-container {
+                border: none;
+                box-shadow: none;
+                width: 210mm;
+                min-height: 297mm;
+                margin: 0;
+                padding: 10mm;
+                page-break-after: always; /* Ensure each report breaks to new page if content overflows */
+            }
+            .report-container:last-child {
+                page-break-after: auto; /* No page break after the very last report */
+            }
+
+            .report-header { margin-bottom: 8mm; border-bottom: 1px solid #999; padding-bottom: 4mm; }
+            .report-header h1 { font-size: 10.5pt; }
+            .report-header p { font-size: 7.5pt; }
+            .report-title { margin-bottom: 6mm; border-bottom: 2px solid #777; padding-bottom: 2.5mm; }
+
+            .report-section { margin-bottom: 6mm; }
+            .report-section h3 { font-size: 10.5pt; margin-bottom: 4mm; padding-bottom: 1.5mm; }
+            
+            .machine-entry {
+                border: 1px solid #ccc; /* Ensure border prints for each machine */
+                padding: 4mm;
+                margin-bottom: 6mm;
+                page-break-inside: avoid; /* Keep machine entry on one page if possible */
+            }
+            .machine-info {
+                font-size: 10pt; /* نفس الحجم، لكن الأرقام أكبر قليلاً */
+                margin-bottom: 2.5mm;
+                padding-bottom: 1.5mm;
+                /* لا يوجد تغيير في display: grid هنا */
+            }
+            .machine-info div span:last-child {
+                 font-size: 10.5pt; /* تكبير حجم الرقم/القيمة قليلاً للوضوح في الطباعة */
+            }
+
+            /* .maintenance-tables-grid تم إلغاؤه في @media screen، لا نحتاجه هنا أيضاً */
+            .maintenance-section {
+                margin-bottom: 6mm; /* مسافة بين أقسام الصيانة في الطباعة */
+            }
+
+            .maintenance-table { font-size: 8.5pt; }
+            .maintenance-table th, .maintenance-table td { border-color: #666; padding: 3px 5px; }
+            .maintenance-table caption { font-size: 9.5pt; margin-bottom: 1.5mm;}
+
+
+            .report-footer { margin-top: 12mm; font-size: 9pt; }
+            .report-footer div { border-top: 1px dashed #777; padding-top: 8mm; }
+            .report-footer div:not(:last-child) { margin-left: 8mm; }
+
+            @page {
+                size: A4 portrait;
+                margin: 4mm;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="report-content-container">
+        <p style="text-align: center; margin-top: 50px;">جاري تحميل تقرير صيانة الماكينات...</p>
+    </div>
+
+<script>
+    // دالة مساعدة لتنسيق التاريخ
+    function formatDate(dateString) {
+        if (!dateString) return '___________';
+        try {
+            const date = new Date(dateString);
+            if (isNaN(date.getTime())) return '___________';
+            return date.toLocaleDateString('ar-EG', { year: 'numeric', month: '2-digit', day: '2-digit' });
+        } catch (e) {
+            return '___________';
+        }
+    }
+
+    // دالة لجلب البيانات وتعبئة التقرير
+    async function loadReportData() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const periodType = urlParams.get('periodType');
+        const reportDate = urlParams.get('reportDate'); // असाल-MM format
+        const today = new Date().toISOString().split('T')[0]; // تاريخ اليوم الحالي لتواريخ الفوتر
+
+        if (!periodType || !reportDate) {
+            console.error("❌ خطأ: لم يتم تحديد نوع الفترة أو تاريخها لإنشاء التقرير.");
+            document.getElementById('report-content-container').innerHTML = '<p style="color: red; text-align: center; margin-top: 50px;">خطأ: لم يتم تحديد نوع الفترة أو تاريخها لإنشاء التقرير.</p>';
+            return;
+        }
+
+        try {
+            // جلب بيانات الماكينات وسجلات الصيانة للفترة المحددة
+            const response = await fetch(`/api/reports/machines-maintenance?periodType=${periodType}&reportDate=${reportDate}`);
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.error || 'فشل جلب بيانات الصيانة.');
+            }
+            const reportData = await response.json();
+
+            const reportContainer = document.getElementById('report-content-container');
+            reportContainer.innerHTML = ''; // مسح رسالة التحميل
+
+            if (reportData.machines.length === 0) {
+                reportContainer.innerHTML = '<p style="text-align: center; margin-top: 50px;">لا توجد سجلات صيانة للماكينات في الفترة المحددة.</p>';
+                return;
+            }
+
+            // تحديد عنوان التقرير حسب الفترة
+            let reportTitleText = `تقرير متابعة وصيانة الماكينات عن شهر ${new Date(reportDate + '-01').toLocaleDateString('ar-EG', { year: 'numeric', month: 'long' })}`;
+            if (periodType === 'quarterly') reportTitleText = `تقرير متابعة وصيانة الماكينات عن الربع السنوي لعام ${new Date(reportDate + '-01').getFullYear()}`;
+            if (periodType === 'semi-annually') reportTitleText = `تقرير متابعة وصيانة الماكينات عن النصف السنوي لعام ${new Date(reportDate + '-01').getFullYear()}`;
+            if (periodType === 'annually') reportTitleText = `تقرير متابعة وصيانة الماكينات عن عام ${new Date(reportDate + '-01').getFullYear()}`;
+
+
+            // بناء التقرير لكل ماكينة
+            reportData.machines.forEach(machine => {
+                const machineEntryDiv = document.createElement('div');
+                machineEntryDiv.className = 'report-container'; // كل ماكينة تأخذ قالب التقرير بالكامل
+
+                machineEntryDiv.innerHTML = `
+                    <div class="report-header">
+                        <div class="col right-align">
+                            <div class="right-block">
+                                <img src="images/logo.png" alt="شعار الهيئة" class="logo">
+                                <div class="text-content">
+                                    <h1>الهيئة العامة للرعاية الصحية</h1>
+                                    <p>فرع الأقصر</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col left-align" style="padding-top: 5mm;">
+                            <h1>General Authority for Healthcare</h1>
+                            <p>Luxor Branch</p>
+                        </div>
+                    </div>
+                    <h2 class="report-title">${reportTitleText}</h2>
+
+                    <div class="report-section">
+                        <h3>بيانات الماكينة:</h3>
+                        <div class="machine-info">
+                            <div><span>الرقم المسلسل:</span><span><strong>${machine.serial_number || '-'}</strong></span></div>
+                            <div><span>الماركة:</span><span><strong>${machine.brand || '-'}</strong></span></div>
+                            <div><span>الموديل:</span><span><strong>${machine.model || '-'}</strong></span></div>
+                            <div><span>الوحدة الداخلية:</span><span><strong>${machine.internal_unit || '-'}</strong></span></div>
+                            <div><span>الحالة:</span><span><strong>${machine.status || '-'}</strong></span></div>
+                            <div><span>آخر صيانة:</span><span><strong>${machine.last_maintenance || '-'}</strong></span></div>
+                        </div>
+                    </div>
+
+                    <div class="maintenance-section">
+                        <table class="maintenance-table">
+                            <caption>صيانة وقائية</caption>
+                            <thead>
+                                <tr>
+                                    <th>م</th>
+                                    <th>تاريخ الفحص</th>
+                                    <th>اسم الفني</th>
+                                    <th>القائم بالزيارة</th>
+                                    <th class="notes-cell">ملاحظات</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${machine.preventive_maintenances.length > 0 ?
+                                    machine.preventive_maintenances.map((pm, index) => `
+                                        <tr>
+                                            <td>${index + 1}</td>
+                                            <td>${pm.maintenance_date || '-'}</td>
+                                            <td>${pm.technician_name || '-'}</td>
+                                            <td>${pm.visitor_name || '-'}</td>
+                                            <td class="notes-cell">${pm.notes || '-'}</td>
+                                        </tr>
+                                    `).join('')
+                                    : `<tr><td colspan="5">لا توجد صيانة وقائية في هذه الفترة.</td></tr>`}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="maintenance-section">
+                        <table class="maintenance-table">
+                            <caption>صيانة دورية</caption>
+                            <thead>
+                                <tr>
+                                    <th>م</th>
+                                    <th>تاريخ البلاغ</th>
+                                    <th>وصف العطل</th>
+                                    <th>اسم المهندس</th>
+                                    <th>التكلفة</th>
+                                    <th>تفاصيل قطع الغيار</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${machine.curative_maintenances.length > 0 ?
+                                    machine.curative_maintenances.map((cm, index) => `
+                                        <tr>
+                                            <td>${index + 1}</td>
+                                            <td>${cm.report_date || '-'}</td>
+                                            <td>${cm.failure_description || '-'}</td>
+                                            <td>${cm.engineer_name || '-'}</td>
+                                            <td>${(cm.cost || 0).toFixed(2)}</td>
+                                            <td>${cm.parts_details || '-'}</td>
+                                        </tr>
+                                    `).join('')
+                                    : `<tr><td colspan="6">لا توجد صيانة علاجية في هذه الفترة.</td></tr>`}
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="report-footer">
+                        <div class="col">
+                            <p>المختص</p>
+                            <p>التاريخ: ${formatDate(today)}</p>
+                        </div>
+                        <div class="col">
+                            <p>رئيس الوحدة</p>
+                            <p>التاريخ: ${formatDate(today)}</p>
+                        </div>
+                        <div class="col">
+                            <p>مدير عام المستشفى</p>
+                            <p>التاريخ: ${formatDate(today)}</p>
+                        </div>
+                    </div>
+                `;
+                reportContainer.appendChild(machineEntryDiv);
+            });
+
+            // تشغيل نافذة الطباعة بعد تحميل جميع التقارير
+            window.print();
+
+        } catch (error) {
+            console.error('❌ خطأ في إنشاء تقرير الماكينات:', error);
+            document.getElementById('report-content-container').innerHTML = `<p style="color: red; text-align: center; margin-top: 50px;">حدث خطأ أثناء تحميل التقرير: ${error.message}</p>`;
+        }
+    }
+
+    // تشغيل الدالة عند تحميل الصفحة
+    document.addEventListener('DOMContentLoaded', loadReportData);
+</script>
+</body>
+</html>

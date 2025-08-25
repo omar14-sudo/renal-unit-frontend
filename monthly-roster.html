@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>الروستر الشهري للموظفين</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="vendor/feather.min.js"></script>
+	<script src="/js/auth.js"></script>
+    <style>
+        .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; padding-bottom: 20px; border-bottom: 1px solid var(--border-color); }
+        .page-header h1 { font-size: 26px; margin: 0; }
+        .controls-bar { display: flex; flex-wrap: wrap; gap: 15px; align-items: center; margin-bottom: 20px; padding: 15px 20px; background-color: var(--card-bg); border-radius: var(--border-radius-medium); box-shadow: var(--shadow); }
+        .controls-bar label { font-weight: 600; color: var(--text-muted); margin-left: 5px; }
+        .controls-bar input, .controls-bar select { padding: 8px 12px; border: 1px solid var(--border-color); border-radius: var(--border-radius-small); font-family: 'Tajawal', sans-serif; font-size: 15px; }
+        .roster-table-container { overflow-x: auto; background-color: var(--card-bg); border-radius: var(--border-radius); box-shadow: var(--shadow); margin-bottom: 25px; padding: 15px; }
+        .roster-table { width: 100%; border-collapse: collapse; font-size: 14px; white-space: nowrap; }
+        .roster-table th, .roster-table td { border: 1px solid var(--border-color); padding: 0; text-align: center; height: 45px; }
+        .roster-table thead th { padding: 8px 12px; background-color: var(--primary-light); color: var(--primary-color); font-weight: 700; }
+        .roster-table tbody tr:hover { background-color: #f8f9fa; }
+        .roster-table td.staff-name-cell { text-align: right; font-weight: 600; min-width: 150px; padding: 8px 15px; }
+        .roster-table td.total-hours-cell { font-weight: 700; background-color: #f1f3f5; padding: 8px 12px; }
+
+        /* ======================================================= */
+        /* ||   *** START: الكود النهائي والمضمون للـ select *** || */
+        /* ======================================================= */
+        .shift-select-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        .shift-select-wrapper::after {
+            content: '▼';
+            font-size: 10px;
+            color: #888;
+            position: absolute;
+            top: 50%;
+            left: 8px;
+            transform: translateY(-50%);
+            pointer-events: none;
+        }
+        .shift-select-wrapper .shift-text {
+            font-weight: 500;
+        }
+        .shift-select-wrapper select {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0; /* إخفاء القائمة المنسدلة الفعلية */
+            cursor: pointer;
+        }
+		/* ✅ كود جديد لتلوين يوم الجمعة */
+        .roster-table .weekend {
+            background-color: #eef2f7 !important; /* لون أزرق سماوي فاتح ومميز */
+        }
+        /* ======================================================= */
+        /* ||    *** END: الكود النهائي والمضمون للـ select *** || */
+        /* ======================================================= */
+    </style>
+</head>
+<body>
+    <header class="main-header" id="header-placeholder"></header>
+    <main class="main-content">
+        <div class="container">
+            <div class="page-header">
+                <h1>الروستر الشهري للموظفين</h1>
+            </div>
+            <div class="controls-bar">
+                <label for="rosterMonth">اختر الشهر:</label>
+                <input type="month" id="rosterMonth">
+                <label for="jobTitleFilter">المسمى الوظيفي:</label>
+                <select id="jobTitleFilter"><option value="">كل المسميات</option></select>
+                <button class="btn btn-primary" id="loadRosterBtn"><i data-feather="calendar"></i> عرض الروستر</button>
+                <button class="btn btn-success" id="saveRosterBtn"><i data-feather="save"></i> حفظ التغييرات</button>
+                <button class="btn" id="exportRosterBtn" style="background-color: #1a73e8; color: white;"><i data-feather="download"></i> تصدير Excel</button>
+            </div>
+            <div class="roster-table-container">
+                <table class="roster-table">
+                    <thead><tr id="roster-table-header"></tr></thead>
+                    <tbody id="roster-table-body"></tbody>
+                </table>
+            </div>
+            <div style="margin-top: 20px; text-align: right; font-size: 14px; color: var(--text-muted);">
+                <p><strong>اختصارات الورديات:</strong> M: صباحي (8 س) | A: مسائي (8 س) | L: لونج (12 س) | N: ليلي (12 س) | NM: ليلي-صباحي (18 س) | AN: مسائي-ليلي (18 س) | O: راحة | أ: إجازة</p>
+            </div>
+        </div>
+    </main>
+    <footer class="main-footer" id="footer-placeholder"></footer>
+    <div id="toast" class="toast"></div>
+
+<script>
+ checkAuth(); 
+    let allStaff = [];
+    let rosterChanges = {};
+    
+    // ✅ تم تحديث مصفوفة الورديات هنا
+    const shiftOptions = [
+        {value: '', text: '-'}, {value: 'M', text: 'M (صباحي)', hours: 8},
+        {value: 'A', text: 'A (مسائي)', hours: 8}, {value: 'L', text: 'L (لونج)', hours: 12},
+        {value: 'N', text: 'N (ليلي)', hours: 12}, {value: 'NM', text: 'NM (ليلي-صباحي)', hours: 18},
+        {value: 'AN', text: 'AN (مسائي-ليلي)', hours: 18},
+        {value: 'O', text: 'O (راحة)', hours: 0}, // ✅ تم تعديل اختصار "راحة"
+        {value: 'أ', text: 'أ (إجازة)', hours: 0}
+    ];
+    const shiftHoursMap = shiftOptions.reduce((acc, opt) => { acc[opt.value] = opt.hours; return acc; }, {});
+
+    function showToast(message, isError = false) {
+        const toast = document.getElementById("toast");
+        toast.textContent = message;
+        toast.style.backgroundColor = isError ? "var(--danger-color)" : "var(--success-color)";
+        toast.classList.add('show');
+        setTimeout(() => { toast.classList.remove("show"); }, 3000);
+    }
+
+    async function loadJobTitles() {
+        const filter = document.getElementById('jobTitleFilter');
+        try {
+            const res = await fetch('/api/staff/job-titles/all');
+            if (!res.ok) throw new Error('فشل جلب المسميات');
+            const jobTitles = await res.json();
+            filter.innerHTML = '<option value="">كل المسميات</option>'; 
+            jobTitles.forEach(title => {
+                filter.innerHTML += `<option value="${title}">${title}</option>`;
+            });
+        } catch (err) {
+            console.error(err);
+            showToast('فشل تحميل قائمة المسميات الوظيفية.', true);
+        }
+    }
+    
+    async function loadRoster() {
+        const monthYear = document.getElementById('rosterMonth').value;
+        const jobTitle = document.getElementById('jobTitleFilter').value;
+        if (!monthYear) { showToast('الرجاء اختيار شهر.', true); return; }
+
+        document.getElementById('roster-table-body').innerHTML = `<tr><td colspan="33" style="text-align:center;padding:20px;">جاري تحميل الروستر...</td></tr>`;
+        
+        try {
+            const res = await fetch(`/api/roster/${monthYear}?job_title=${jobTitle}`);
+            if (!res.ok) throw new Error('فشل تحميل البيانات');
+            const { staff, changes } = await res.json();
+            allStaff = staff;
+            
+            const changesMap = changes.reduce((acc, entry) => {
+                const date = new Date(entry.shift_date + "T00:00:00");
+                const day = date.getUTCDate();
+                if (!acc[entry.staff_id]) acc[entry.staff_id] = {};
+                acc[entry.staff_id][day] = entry.new_shift_type;
+                return acc;
+            }, {});
+            
+            rosterChanges = {};
+            renderRosterTable(monthYear, changesMap);
+            showToast('✅ تم تحميل الروستر بنجاح.');
+        } catch (err) {
+            console.error('❌ فشل تحميل الروستر:', err);
+            showToast(`فشل تحميل الروستر: ${err.message}`, true);
+            document.getElementById('roster-table-body').innerHTML = `<tr><td colspan="33" style="text-align:center;padding:20px;color:red;">حدث خطأ.</td></tr>`;
+        }
+    }
+
+    function renderRosterTable(monthYear, changesMap) {
+        const header = document.getElementById('roster-table-header');
+        const body = document.getElementById('roster-table-body');
+        const [year, month] = monthYear.split('-').map(Number);
+        const daysInMonth = new Date(year, month, 0).getDate();
+
+        // بناء رأس الجدول
+        let headerHtml = '<th>الموظف</th>';
+        for (let i = 1; i <= daysInMonth; i++) {
+            const date = new Date(Date.UTC(year, month - 1, i));
+            // الجمعة هو اليوم رقم 5 (لأن الأحد = 0)
+            headerHtml += `<th class="${date.getUTCDay() === 5 ? 'weekend' : ''}">${i}</th>`;
+        }
+        headerHtml += '<th>إجمالي الساعات</th>';
+        header.innerHTML = headerHtml;
+
+        body.innerHTML = '';
+        allStaff.forEach(staff => {
+            const row = document.createElement('tr');
+            let rowHtml = `<td class="staff-name-cell">${staff.name}</td>`;
+            let totalHours = 0;
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const date = new Date(Date.UTC(year, month - 1, day));
+                const dayOfWeek = date.getUTCDay(); // الحصول على رقم اليوم في الأسبوع
+
+                const change = rosterChanges[staff.id]?.[day];
+                const savedChange = changesMap[staff.id]?.[day];
+                const shiftCode = change !== undefined ? change : (savedChange !== undefined ? savedChange : (staff.default_shift || ''));
+                
+                totalHours += shiftHoursMap[shiftCode] || 0;
+
+                let selectOptions = shiftOptions.map(opt => `<option value="${opt.value}" ${shiftCode === opt.value ? 'selected' : ''}>${opt.text}</option>`).join('');
+                
+                // ✅ السطر التالي هو الذي تم تعديله لإضافة تنسيق يوم الجمعة
+                const cellClass = dayOfWeek === 5 ? 'weekend' : '';
+
+                rowHtml += `
+                    <td class="${cellClass}">
+                        <div class="shift-select-wrapper">
+                            <span class="shift-text">${shiftCode || '-'}</span>
+                            <select data-staff-id="${staff.id}" data-day="${day}">${selectOptions}</select>
+                        </div>
+                    </td>`;
+            }
+            rowHtml += `<td class="total-hours-cell">${totalHours}</td>`;
+            row.innerHTML = rowHtml;
+            body.appendChild(row);
+        });
+
+        // ربط الأحداث وتفعيل الأيقونات
+        body.querySelectorAll('select').forEach(select => {
+            select.addEventListener('change', (e) => {
+                const staffId = e.target.dataset.staffId;
+                const day = e.target.dataset.day;
+                const newShiftCode = e.target.value;
+                
+                const textSpan = e.target.previousElementSibling;
+                textSpan.textContent = newShiftCode || '-';
+                
+                if (!rosterChanges[staffId]) rosterChanges[staffId] = {};
+                rosterChanges[staffId][day] = newShiftCode;
+
+                updateTotalHours(e.target.closest('tr'));
+            });
+        });
+        feather.replace();
+    }
+
+
+    
+    function updateTotalHours(tableRow) {
+        let totalHours = 0;
+        tableRow.querySelectorAll('select').forEach(select => {
+            totalHours += shiftHoursMap[select.value] || 0;
+        });
+        tableRow.querySelector('.total-hours-cell').textContent = totalHours;
+    }
+
+    async function saveRosterChanges() {
+        const monthYear = document.getElementById('rosterMonth').value;
+        if (!monthYear) { showToast('الرجاء اختيار شهر.', true); return; }
+
+        const changesToSave = [];
+        for (const staffId in rosterChanges) {
+            for (const day in rosterChanges[staffId]) {
+                changesToSave.push({ staff_id: staffId, day: day, shift_code: rosterChanges[staffId][day] });
+            }
+        }
+        if (changesToSave.length === 0) { showToast('لا توجد تغييرات لحفظها.'); return; }
+
+        const saveBtn = document.getElementById('saveRosterBtn');
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = '<i data-feather="loader" class="spin"></i>'; feather.replace();
+
+        try {
+            const res = await fetch('/api/roster', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ monthYear, rosterChanges: changesToSave })
+            });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.error);
+            showToast(result.message);
+            loadRoster(); 
+        } catch (error) {
+            showToast(`فشل الحفظ: ${error.message}`, true);
+        } finally {
+            saveBtn.disabled = false;
+            saveBtn.innerHTML = '<i data-feather="save"></i> حفظ التغييرات'; feather.replace();
+        }
+    }
+    
+    function exportRoster() {
+        const monthYear = document.getElementById('rosterMonth').value;
+        const jobTitle = document.getElementById('jobTitleFilter').value;
+        if (!monthYear) { showToast('الرجاء اختيار شهر للتصدير.', true); return; }
+        
+        window.location.href = `/api/roster/export/${monthYear}?job_title=${jobTitle}`;
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const today = new Date();
+        document.getElementById('rosterMonth').value = `${today.getFullYear()}-${(today.getMonth() + 1).toString().padStart(2, '0')}`;
+        
+        document.getElementById('loadRosterBtn').addEventListener('click', loadRoster);
+        document.getElementById('jobTitleFilter').addEventListener('change', loadRoster);
+        document.getElementById('saveRosterBtn').addEventListener('click', saveRosterChanges);
+        document.getElementById('exportRosterBtn').addEventListener('click', exportRoster);
+
+        Promise.all([
+            fetch('includes/header.html').then(res => res.text()),
+            fetch('includes/footer.html').then(res => res.text())
+        ]).then(([headerHtml, footerHtml]) => {
+            document.getElementById('header-placeholder').innerHTML = headerHtml;
+            document.getElementById('footer-placeholder').innerHTML = footerHtml;
+            feather.replace();
+            loadJobTitles();
+            loadRoster();
+        });
+    });
+</script>
+
+</body>
+</html>

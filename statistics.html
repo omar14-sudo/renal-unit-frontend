@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>الإحصائيات ولوحة التحكم</title>
+    <script src="vendor/feather.min.js"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="vendor/chart.js"></script>
+    <style>
+        .dashboard-grid {
+            display: grid;
+            gap: 25px;
+            grid-template-columns: repeat(12, 1fr);
+        }
+        .kpi-card-container {
+            grid-column: span 12;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+        }
+        .kpi-card {
+            background-color: var(--card-bg);
+            border-radius: var(--border-radius);
+            padding: 20px;
+            box-shadow: var(--shadow);
+            border-left: 5px solid var(--primary-color);
+            position: relative;
+        }
+        .kpi-card .label {
+            font-size: 14px;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+        }
+        .kpi-card .value {
+            font-size: 32px;
+            font-weight: 700;
+            color: var(--text-color);
+        }
+        .kpi-card .comparison {
+            font-size: 13px;
+            margin-top: 8px;
+        }
+        .kpi-card .comparison.positive { color: var(--success-color); }
+        .kpi-card .comparison.negative { color: var(--danger-color); }
+
+        .chart-widget {
+            background-color: var(--card-bg);
+            border-radius: var(--border-radius);
+            padding: 25px;
+            box-shadow: var(--shadow);
+        }
+        .chart-widget h3 {
+            margin-top: 0;
+            margin-bottom: 20px;
+            font-size: 18px;
+            color: var(--primary-color);
+        }
+        .chart-widget canvas {
+            max-height: 350px;
+            width: 100% !important;
+        }
+        
+        .widget-full { grid-column: span 12; }
+        .widget-half { grid-column: span 12; }
+        .widget-third { grid-column: span 12; }
+        .widget-quarter { grid-column: span 12; }
+
+        @media (min-width: 768px) {
+            .widget-half { grid-column: span 6; }
+            .widget-third { grid-column: span 6; } /* Fallback for medium screens */
+        }
+        @media (min-width: 992px) {
+            .widget-third { grid-column: span 4; }
+        }
+        @media (min-width: 1200px) {
+            .widget-quarter { grid-column: span 3; }
+        }
+
+        .filter-bar {
+            background-color: var(--card-bg);
+            border-radius: var(--border-radius);
+            padding: 20px;
+            margin-bottom: 25px;
+            box-shadow: var(--shadow);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            align-items: center;
+        }
+        #topPatientsList {
+            list-style-type: none;
+            padding: 0;
+            margin: 0;
+        }
+        #topPatientsList li {
+            padding: 10px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        #topPatientsList li:last-child {
+            border-bottom: none;
+        }
+    </style>
+</head>
+<body>
+    <header class="main-header" id="header-placeholder"></header>
+    <main class="main-content">
+        <div class="container">
+            <div class="page-header">
+                <h1>لوحة التحكم والإحصائيات</h1>
+            </div>
+            <div class="filter-bar">
+                <label for="startDate">من تاريخ:</label>
+                <input type="date" id="startDate" class="form-control">
+                <label for="endDate">إلى تاريخ:</label>
+                <input type="date" id="endDate" class="form-control">
+                <button id="load-stats-btn" class="btn btn-primary"><i data-feather="bar-chart-2"></i> عرض التحليلات</button>
+                <button class="btn btn-success" onclick="location.href='daily-report.html'"><i data-feather="file-text"></i> تقرير يومي</button>
+            </div>
+            
+            <div id="loading-indicator" style="text-align: center; padding: 50px; font-size: 18px;">جاري تحميل البيانات...</div>
+            
+            <div id="dashboard-content" class="dashboard-grid" style="display: none;">
+                <div class="kpi-card-container" id="kpi-grid"></div>
+
+                <div class="chart-widget widget-quarter">
+                    <h3>توزيع المرضى حسب الجنس</h3>
+                    <canvas id="genderDistChart"></canvas>
+                </div>
+                <div class="chart-widget widget-quarter">
+                    <h3>توزيع المرضى حسب الفيروسات</h3>
+                    <canvas id="virusDistChart"></canvas>
+                </div>
+                <div class="chart-widget widget-quarter">
+                    <h3>توزيع المرضى حسب العمر</h3>
+                    <canvas id="ageDistChart"></canvas>
+                </div>
+                <div class="chart-widget widget-quarter">
+                    <h3>توزيع المرضى حسب الوحدة</h3>
+                    <canvas id="unitDistChart"></canvas>
+                </div>
+
+                <div class="chart-widget widget-half">
+                    <h3>اتجاه الجلسات الشهري</h3>
+                    <canvas id="sessionsTrendChart"></canvas>
+                </div>
+                <div class="chart-widget widget-half">
+                    <h3>اتجاه المرضى الجدد الشهري</h3>
+                    <canvas id="newPatientsTrendChart"></canvas>
+                </div>
+                
+                <div class="chart-widget widget-full">
+                    <h3>أكثر 10 مرضى حضورًا للجلسات</h3>
+                    <ul id="topPatientsList"></ul>
+                </div>
+            </div>
+        </div>
+    </main>
+    <footer class="main-footer" id="footer-placeholder"></footer>
+
+<script>
+    let charts = {};
+
+    function destroyChartIfExists(chartId) {
+        if (charts[chartId]) {
+            charts[chartId].destroy();
+            delete charts[chartId];
+        }
+    }
+
+    function calculatePercentageChange(current, previous) {
+        if (previous === 0) {
+            return current > 0 ? { value: '∞', class: 'positive' } : { value: '0', class: '' };
+        }
+        if (current === previous) return { value: '0', class: '' };
+        const change = (((current - previous) / previous) * 100);
+        return {
+            value: change.toFixed(1),
+            class: change >= 0 ? 'positive' : 'negative'
+        };
+    }
+
+    function updateKpiCards(current, previous) {
+        const grid = document.getElementById('kpi-grid');
+        grid.innerHTML = ''; 
+
+        const kpis = [
+            { label: 'إجمالي المرضى النشطين', value: current.total_patients, noCompare: true },
+            { label: 'الإحالات النشطة', value: current.active_referrals, prev: previous.active_referrals },
+            { label: 'الإحالات المنتهية', value: current.expired_referrals, prev: previous.expired_referrals },
+            { label: 'المرضى الجدد بالفترة', value: current.new_patients, prev: previous.new_patients },
+            { label: 'إجمالي الجلسات بالفترة', value: current.total_sessions, prev: previous.total_sessions },
+            { label: 'جلسات بنقل دم بالفترة', value: current.sessions_with_blood, prev: previous.sessions_with_blood },
+        ];
+
+        kpis.forEach(kpi => {
+            let comparisonHtml = '';
+            if (!kpi.noCompare && kpi.prev != null) {
+                const change = calculatePercentageChange(kpi.value, kpi.prev);
+                comparisonHtml = `<div class="comparison ${change.class}">${change.value}% عن الفترة السابقة</div>`;
+            }
+
+            grid.innerHTML += `
+                <div class="kpi-card">
+                    <div class="label">${kpi.label}</div>
+                    <div class="value">${kpi.value.toLocaleString('ar-EG')}</div>
+                    ${comparisonHtml}
+                </div>`;
+        });
+    }
+
+    function renderDistributionCharts(distributions) {
+        // Gender Chart
+        destroyChartIfExists('genderDistChart');
+        const genderCtx = document.getElementById('genderDistChart').getContext('2d');
+        charts['genderDistChart'] = new Chart(genderCtx, {
+            type: 'doughnut',
+            data: {
+                labels: Object.keys(distributions.gender),
+                datasets: [{
+                    data: Object.values(distributions.gender),
+                    backgroundColor: ['#36a2eb', '#ff6384', '#ffce56'],
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+
+        // Virus Chart
+        destroyChartIfExists('virusDistChart');
+        const virusCtx = document.getElementById('virusDistChart').getContext('2d');
+        charts['virusDistChart'] = new Chart(virusCtx, {
+            type: 'pie',
+            data: {
+                labels: Object.keys(distributions.virus_status),
+                datasets: [{
+                    data: Object.values(distributions.virus_status),
+                    backgroundColor: ['#4bc0c0', '#ff9f40', '#9966ff', '#ff6384', '#36a2eb'],
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+
+        // Age Chart
+        destroyChartIfExists('ageDistChart');
+        const ageCtx = document.getElementById('ageDistChart').getContext('2d');
+        charts['ageDistChart'] = new Chart(ageCtx, {
+            type: 'bar',
+            data: {
+                labels: Object.keys(distributions.age),
+                datasets: [{
+                    label: 'عدد المرضى',
+                    data: Object.values(distributions.age),
+                    backgroundColor: '#ff6384',
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+
+        // Unit Distribution Chart
+        destroyChartIfExists('unitDistChart');
+        const unitCtx = document.getElementById('unitDistChart').getContext('2d');
+        charts['unitDistChart'] = new Chart(unitCtx, {
+            type: 'bar',
+            data: {
+                labels: Object.keys(distributions.patient_by_unit),
+                datasets: [{
+                    label: 'عدد المرضى',
+                    data: Object.values(distributions.patient_by_unit),
+                    backgroundColor: ['#FFC107', '#28A745', '#17A2B8', '#DC3545'],
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                indexAxis: 'y', 
+                plugins: {
+                    legend: { display: false }
+                }
+            }
+        });
+    }
+
+    function renderTrendCharts(trends) {
+        // Sessions Trend Chart
+        destroyChartIfExists('sessionsTrendChart');
+        const sessionsTrendCtx = document.getElementById('sessionsTrendChart').getContext('2d');
+        charts['sessionsTrendChart'] = new Chart(sessionsTrendCtx, {
+            type: 'line',
+            data: {
+                labels: trends.sessions_monthly.map(d => d.month),
+                datasets: [{
+                    label: 'عدد الجلسات',
+                    data: trends.sessions_monthly.map(d => d.session_count),
+                    borderColor: '#36a2eb',
+                    tension: 0.1
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+        
+        // New Patients Trend Chart
+        destroyChartIfExists('newPatientsTrendChart');
+        const newPatientsTrendCtx = document.getElementById('newPatientsTrendChart').getContext('2d');
+        charts['newPatientsTrendChart'] = new Chart(newPatientsTrendCtx, {
+            type: 'line',
+            data: {
+                labels: trends.new_patients_monthly.map(d => d.month),
+                datasets: [{
+                    label: 'عدد المرضى الجدد',
+                    data: trends.new_patients_monthly.map(d => d.patient_count),
+                    borderColor: '#4bc0c0',
+                    tension: 0.1
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+    }
+    
+    function updateTopLists(lists) {
+        const topPatientsUl = document.getElementById('topPatientsList');
+        topPatientsUl.innerHTML = '';
+        if(lists.patients_by_sessions.length > 0) {
+            lists.patients_by_sessions.forEach(p => {
+                topPatientsUl.innerHTML += `<li>${p.name} (${p.medical_id}) - <strong>${p.session_count}</strong> جلسة</li>`;
+            });
+        } else {
+            topPatientsUl.innerHTML = '<li>لا توجد بيانات لعرضها.</li>';
+        }
+    }
+
+    async function loadStatistics() {
+        const startDate = document.getElementById('startDate').value;
+        const endDate = document.getElementById('endDate').value;
+
+        if (!startDate || !endDate) {
+            alert('الرجاء تحديد تاريخ البداية والنهاية.');
+            return;
+        }
+        
+        document.getElementById('loading-indicator').style.display = 'block';
+        document.getElementById('dashboard-content').style.display = 'none';
+
+        try {
+            const res = await fetch(`/api/statistics?startDate=${startDate}&endDate=${endDate}`, { cache: 'no-cache' });
+            if (!res.ok) throw new Error(`فشل جلب البيانات: ${res.statusText}`);
+
+            const data = await res.json();
+            
+            updateKpiCards(data.currentPeriod, data.previousPeriod);
+            renderDistributionCharts(data.distributions);
+            renderTrendCharts(data.trends);
+            updateTopLists(data.top_lists);
+
+            document.getElementById('loading-indicator').style.display = 'none';
+            document.getElementById('dashboard-content').style.display = 'grid';
+            feather.replace();
+
+        } catch (err) {
+            console.error(err);
+            document.getElementById('loading-indicator').innerHTML = `<p style="color:red">فشل تحميل الإحصائيات. يرجى التأكد من أن الخادم يعمل.</p>`;
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        Promise.all([ fetch('includes/header.html').then(res => res.text()), fetch('includes/footer.html').then(res => res.text()) ])
+            .then(([headerHtml, footerHtml]) => {
+                document.getElementById('header-placeholder').innerHTML = headerHtml;
+                document.getElementById('footer-placeholder').innerHTML = footerHtml;
+                if (typeof feather !== 'undefined') feather.replace();
+            });
+        
+        const today = new Date();
+        const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+        document.getElementById('startDate').value = firstDayOfMonth.toISOString().split('T')[0];
+        document.getElementById('endDate').value = today.toISOString().split('T')[0];
+
+        document.getElementById('load-stats-btn').addEventListener('click', loadStatistics);
+
+        loadStatistics();
+    });
+</script>
+
+</body>
+</html>

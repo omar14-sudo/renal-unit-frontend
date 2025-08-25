@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>التحاليل المخبرية</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="vendor/feather.min.js"></script>
+    <style>
+        .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; border-bottom: 1px solid var(--border-color); padding-bottom: 20px; }
+        .grid-container { display: grid; grid-template-columns: 300px 1fr; gap: 25px; }
+        .patient-selection, .results-display { background: var(--card-bg); padding: 25px; border-radius: var(--border-radius); box-shadow: var(--shadow); }
+        .patient-list { list-style: none; padding: 0; margin: 0; max-height: 65vh; overflow-y: auto; border: 1px solid var(--border-color); border-radius: .5rem; }
+        .patient-list li { padding: 10px; border-bottom: 1px solid #eee; cursor: pointer; transition: background-color 0.2s; }
+        .patient-list li:hover { background-color: var(--primary-light); }
+        .patient-list li.active { background-color: var(--primary-color); color: white; font-weight: bold; }
+        .results-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 10px;}
+        .results-header h3 { margin: 0; }
+        .results-table { width: 100%; border-collapse: collapse; }
+        .results-table th, .results-table td { padding: 12px; border-bottom: 1px solid var(--border-color); text-align: right; }
+        .results-table th { background-color: #f8f9fa; }
+        .status-badge { display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; color: white; }
+        .status-Normal { background-color: var(--success-color); }
+        .status-High { background-color: var(--danger-color); }
+        .status-Low { background-color: var(--warning-color); color: #333; }
+        .status-Abnormal { background-color: #e74c3c; }
+        .test-type-actions .btn-icon { padding: 4px; }
+    </style>
+</head>
+<body>
+    <header class="main-header" id="header-placeholder"></header>
+    <main class="main-content">
+        <div class="container">
+            <div class="page-header"><h1>تسجيل ومتابعة التحاليل المخبرية</h1></div>
+            <div class="grid-container">
+                <div class="patient-selection">
+                    <h3><i data-feather="users"></i> اختر مريضاً</h3>
+                    <input type="search" id="patientSearch" placeholder="بحث عن مريض..." style="width: 100%; padding: 8px; margin-bottom: 15px;">
+                    <ul id="patientList" class="patient-list"></ul>
+                </div>
+                <div class="results-display">
+                    <div class="results-header">
+                        <h3 id="selectedPatientName">الرجاء اختيار مريض لعرض تحاليله</h3>
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                             <div class="date-filter"><input type="month" id="monthFilter" class="form-control"></div>
+                             <button class="btn btn-secondary btn-sm" onclick="openTestTypesModal()"><i data-feather="settings"></i> إدارة الأنواع</button>
+                             <button class="btn btn-primary btn-sm" id="addResultBtn" disabled onclick="openAddResultModal()"><i data-feather="plus"></i> إضافة نتيجة</button>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="results-table">
+                            <thead><tr><th>التاريخ</th><th>التحليل</th><th>النتيجة</th><th>الحالة</th><th>ملاحظات</th><th>إجراء</th></tr></thead>
+                            <tbody id="resultsBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+    <footer class="main-footer" id="footer-placeholder"></footer>
+    <div id="main-modal" class="modal"></div>
+    <div id="toast" class="toast"></div>
+
+<script>
+    // --- متغيرات عامة ---
+    let allPatients = [];
+    let selectedPatient = null;
+    let allTestTypes = [];
+    const modal = document.getElementById('main-modal');
+
+    // --- دوال مساعدة عامة ---
+    const showToast = (m, e=false) => { const t=document.getElementById("toast"); t.textContent=m; t.className=`toast show ${e?"error":""}`; setTimeout(()=>{t.className=t.className.replace("show","")},3e3); };
+    const openModal = () => modal.classList.add('show');
+    const closeModal = () => { modal.classList.remove('show'); modal.innerHTML = ''; };
+
+    // --- دوال التشغيل الرئيسية ---
+    document.addEventListener('DOMContentLoaded', () => {
+        Promise.all([fetch('includes/header.html').then(r=>r.text()), fetch('includes/footer.html').then(r=>r.text())])
+        .then(([h, f]) => {
+            document.getElementById('header-placeholder').innerHTML = h;
+            document.getElementById('footer-placeholder').innerHTML = f;
+            if (window.initializeHeader) initializeHeader(); else if(typeof feather !== 'undefined') feather.replace();
+        });
+        loadPatients();
+        document.getElementById('patientSearch').addEventListener('input', (e) => renderPatientList(allPatients.filter(p => p.name.toLowerCase().includes(e.target.value.toLowerCase()))));
+        document.getElementById('monthFilter').addEventListener('change', () => { if (selectedPatient) loadPatientResults(selectedPatient.id); });
+        window.onclick = (event) => { if (event.target == modal) closeModal(); };
+    });
+
+    // --- دوال جلب وعرض البيانات ---
+    async function loadPatients() {
+        try {
+            const res = await fetch('/api/patients?all=true');
+            const result = await res.json();
+            allPatients = result.data || [];
+            renderPatientList(allPatients);
+        } catch (err) { showToast('فشل تحميل قائمة المرضى.', true); }
+    }
+
+    function renderPatientList(patients) {
+        const patientListUl = document.getElementById('patientList');
+        patientListUl.innerHTML = '';
+        patients.forEach(p => {
+            const li = document.createElement('li');
+            li.textContent = `${p.name} (${p.medical_id})`;
+            li.dataset.patientId = p.id;
+            li.onclick = () => selectPatient(p.id, p.name);
+            patientListUl.appendChild(li);
+        });
+    }
+
+    async function selectPatient(patientId, patientName) {
+        selectedPatient = { id: patientId, name: patientName };
+        document.getElementById('selectedPatientName').textContent = `تحاليل المريض: ${patientName}`;
+        document.getElementById('addResultBtn').disabled = false;
+        document.getElementById('monthFilter').value = '';
+        document.querySelectorAll('#patientList li').forEach(li => li.classList.toggle('active', li.dataset.patientId == patientId));
+        await loadTestTypes();
+        await loadPatientResults(patientId);
+    }
+    
+    async function loadTestTypes() {
+        try {
+            const res = await fetch('/api/lab/test-types');
+            allTestTypes = await res.json() || [];
+        } catch (err) { showToast('فشل تحميل أنواع التحاليل.', true); }
+    }
+
+    function interpretResult(result) {
+        const { result_value, result_type, normal_range_low, normal_range_high, normal_value_text } = result;
+        if (result_value === null || result_value === undefined || result_value === '') return { text: '-', className: '' };
+        
+        if (result_type === 'text') {
+            const isNormal = (normal_value_text || '').trim().toLowerCase() === String(result_value).trim().toLowerCase();
+            return isNormal ? { text: 'طبيعي', className: 'status-Normal' } : { text: 'غير طبيعي', className: 'status-Abnormal' };
+        } else {
+            const value = parseFloat(result_value);
+            const low = parseFloat(normal_range_low);
+            const high = parseFloat(normal_range_high);
+
+            if (isNaN(value)) return { text: 'N/A', className: '' };
+            if (!isNaN(low) && value < low) return { text: 'منخفض', className: 'status-Low' };
+            if (!isNaN(high) && value > high) return { text: 'مرتفع', className: 'status-High' };
+            
+            return { text: 'طبيعي', className: 'status-Normal' };
+        }
+    }
+
+    async function loadPatientResults(patientId) {
+         const resultsBody = document.getElementById('resultsBody');
+         resultsBody.innerHTML = `<tr><td colspan="6" style="text-align:center;">جاري التحميل...</td></tr>`;
+         const selectedMonth = document.getElementById('monthFilter').value;
+         let apiUrl = `/api/lab/results/patient/${patientId}`;
+         if (selectedMonth) apiUrl += `?month=${selectedMonth}`;
+         try {
+            const res = await fetch(apiUrl);
+            if (!res.ok) throw new Error((await res.json()).error || 'فشل تحميل النتائج');
+            const results = await res.json();
+            resultsBody.innerHTML = '';
+            if(results.length > 0) {
+                results.forEach(r => {
+                    const interpretation = interpretResult(r);
+                    const row = document.createElement('tr');
+                    row.innerHTML = `<td>${new Date(r.result_date).toLocaleDateString('ar-EG')}</td><td>${r.test_name} (${r.unit || '-'})</td><td><strong>${r.result_value}</strong></td><td><span class="status-badge ${interpretation.className}">${interpretation.text}</span></td><td>${r.notes || '-'}</td><td><button class="btn-icon" onclick='openEditResultModal(${JSON.stringify(r)})'><i data-feather="edit-2"></i></button> <button class="btn-icon danger" onclick="confirmDeleteResult(${r.id})"><i data-feather="trash-2"></i></button></td>`;
+                    resultsBody.appendChild(row);
+                });
+                feather.replace();
+            } else {
+                 resultsBody.innerHTML = '<tr><td colspan="6" style="text-align:center;">لا توجد نتائج مسجلة تطابق البحث.</td></tr>';
+            }
+         } catch(err) {
+             resultsBody.innerHTML = `<tr><td colspan="6" style="color:red; text-align:center;">فشل تحميل النتائج: ${err.message}</td></tr>`;
+         }
+    }
+    
+    // --- دوال العمليات (الحذف والإضافة والتعديل) ---
+
+    window.confirmDeleteResult = async (resultId) => {
+        if (!confirm(`هل أنت متأكد من حذف هذه النتيجة؟`)) return;
+        try {
+            const res = await fetch(`/api/lab/results/${resultId}`, { method: 'DELETE' });
+            if (!res.ok) throw new Error((await res.json()).error);
+            showToast('تم حذف النتيجة بنجاح.');
+            if(selectedPatient) loadPatientResults(selectedPatient.id);
+        } catch (error) { showToast(`فشل الحذف: ${error.message}`, true); }
+    }
+
+    window.openAddResultModal = () => {
+        if (!selectedPatient) { showToast('الرجاء اختيار مريض أولاً.', true); return; }
+        let optionsHtml = allTestTypes.map(t => `<option value="${t.id}" data-result-type="${t.result_type || 'number'}">${t.test_name}</option>`).join('');
+        const defaultTestType = allTestTypes.length > 0 ? (allTestTypes[0].result_type || 'number') : 'number';
+        modal.innerHTML = `<div class="modal-content"><div class="modal-header"><h2>إضافة نتيجة لـ: ${selectedPatient.name}</h2><button class="close-btn" onclick="closeModal()">&times;</button></div><form id="addResultForm"><input type="hidden" id="patient_id" value="${selectedPatient.id}"><div class="form-group"><label>نوع التحليل*</label><select id="test_id" required>${optionsHtml}</select></div><div class="form-group"><label>النتيجة*</label><input type="${defaultTestType}" id="result_value" required></div><div class="form-group"><label>تاريخ النتيجة*</label><input type="date" id="result_date" required></div><div class="form-group"><label>ملاحظات</label><textarea id="notes" rows="2"></textarea></div><button type="submit" class="btn btn-primary">حفظ النتيجة</button></form></div>`;
+        openModal();
+        const testIdSelect = document.getElementById('test_id');
+        testIdSelect.addEventListener('change', (e) => {
+            const selectedOption = e.target.options[e.target.selectedIndex];
+            document.getElementById('result_value').type = selectedOption.dataset.resultType || 'number';
+        });
+        document.getElementById('addResultForm').addEventListener('submit', handleAddResultSubmit);
+    };
+
+    async function handleAddResultSubmit(e) {
+        e.preventDefault();
+        const data = { patient_id: document.getElementById('patient_id').value, test_id: document.getElementById('test_id').value, result_value: document.getElementById('result_value').value, result_date: document.getElementById('result_date').value, notes: document.getElementById('notes').value };
+        try {
+            const res = await fetch('/api/lab/results', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data) });
+            if (!res.ok) throw new Error((await res.json()).error);
+            showToast('تم حفظ النتيجة بنجاح.');
+            loadPatientResults(selectedPatient.id);
+            closeModal();
+        } catch (error) { showToast(`فشل حفظ النتيجة: ${error.message}`, true); }
+    }
+
+    window.openEditResultModal = (result) => {
+        let optionsHtml = allTestTypes.map(t => `<option value="${t.id}" data-result-type="${t.result_type || 'number'}" ${t.id === result.test_id ? 'selected' : ''}>${t.test_name}</option>`).join('');
+        const currentTestType = allTestTypes.find(t => t.id === result.test_id);
+        const initialInputType = currentTestType ? (currentTestType.result_type || 'number') : 'number';
+        modal.innerHTML = `<div class="modal-content"><div class="modal-header"><h2>تعديل نتيجة لـ: ${selectedPatient.name}</h2><button class="close-btn" onclick="closeModal()">&times;</button></div><form id="editResultForm"><input type="hidden" id="result_id" value="${result.id}"><div class="form-group"><label>نوع التحليل*</label><select id="edit_test_id" required>${optionsHtml}</select></div><div class="form-group"><label>النتيجة*</label><input type="${initialInputType}" value="${result.result_value}" id="edit_result_value" required></div><div class="form-group"><label>تاريخ النتيجة*</label><input type="date" id="edit_result_date" value="${result.result_date}" required></div><div class="form-group"><label>ملاحظات</label><textarea id="edit_notes" rows="2">${result.notes || ''}</textarea></div><button type="submit" class="btn btn-warning">حفظ التعديلات</button></form></div>`;
+        openModal();
+        document.getElementById('edit_test_id').addEventListener('change', (e) => {
+            const selectedOption = e.target.options[e.target.selectedIndex];
+            document.getElementById('edit_result_value').type = selectedOption.dataset.resultType || 'number';
+        });
+        document.getElementById('editResultForm').addEventListener('submit', handleEditResultSubmit);
+    };
+
+    async function handleEditResultSubmit(e) {
+        e.preventDefault();
+        const data = { id: document.getElementById('result_id').value, test_id: document.getElementById('edit_test_id').value, result_value: document.getElementById('edit_result_value').value, result_date: document.getElementById('edit_result_date').value, notes: document.getElementById('edit_notes').value };
+        try {
+            const res = await fetch(`/api/lab/results/${data.id}`, { method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data) });
+            if (!res.ok) throw new Error((await res.json()).error);
+            showToast('تم حفظ التعديلات.');
+            closeModal();
+            loadPatientResults(selectedPatient.id);
+        } catch (error) { showToast(`فشل التعديل: ${error.message}`, true); }
+    }
+
+    window.openTestTypesModal = async () => {
+        let typesHtml = `<table class="results-table"><thead><tr><th>الاسم</th><th>المدى الطبيعي</th><th>إجراء</th></tr></thead><tbody>${allTestTypes.length > 0 ? allTestTypes.map(t => { let r = t.result_type === 'text' ? `"${t.normal_value_text || '-'}"` : `${t.normal_range_low || '-'} - ${t.normal_range_high || '-'}`; return `<tr><td>${t.test_name} (${t.unit || '-'})</td><td>${r}</td><td class="test-type-actions"><button class="btn-icon" onclick='openEditTestTypeModal(${JSON.stringify(t)})'><i data-feather="edit-2"></i></button></td></tr>` }).join('') : `<tr><td colspan="3" style="text-align:center;">لا توجد أنواع.</td></tr>`}</tbody></table>`;
+        modal.innerHTML = `<div class="modal-content"><div class="modal-header"><h2>إدارة أنواع التحاليل</h2><button class="close-btn" onclick="closeModal()">&times;</button></div><div class="modal-body"><div style="max-height:250px; overflow-y:auto;">${typesHtml}</div><hr><h4>إضافة تحليل جديد</h4><form id="addTestTypeForm"><div class="form-group"><label>اسم التحليل*</label><input type="text" id="test_name" required></div><div class="form-group"><label>الوحدة</label><input type="text" id="unit"></div><div class="form-group"><label>نوع النتيجة*</label><select id="result_type"><option value="number">رقمي</option><option value="text">نصي</option></select></div><div id="range-inputs"></div><button type="submit" class="btn btn-primary">إضافة</button></form></div></div>`;
+        openModal(); feather.replace();
+        const rts = document.getElementById('result_type'), rid = document.getElementById('range-inputs');
+        const updateRangeUI = () => { rid.innerHTML = rts.value === 'number' ? `<div class="form-group"><label>الحد الأدنى</label><input type="number" step="any" id="normal_range_low"></div><div class="form-group"><label>الحد الأعلى</label><input type="number" step="any" id="normal_range_high"></div>` : `<div class="form-group"><label>القيمة الطبيعية</label><input type="text" id="normal_value_text"></div>`; }; updateRangeUI(); rts.addEventListener('change', updateRangeUI);
+        document.getElementById('addTestTypeForm').addEventListener('submit', handleAddTestTypeSubmit);
+    };
+
+    async function handleAddTestTypeSubmit(e) {
+        e.preventDefault();
+        const data = {test_name: document.getElementById("test_name").value, unit: document.getElementById("unit").value, result_type: document.getElementById("result_type").value, normal_range_low: document.getElementById("normal_range_low")?.value, normal_range_high: document.getElementById("normal_range_high")?.value, normal_value_text: document.getElementById("normal_value_text")?.value };
+        try {
+            const res = await fetch('/api/lab/test-types', { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data) });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.error);
+            showToast(result.message);
+            closeModal();
+            await loadTestTypes();
+            openTestTypesModal();
+        } catch(t) { showToast(`فشل: ${t.message}`, true); }
+    }
+
+    window.openEditTestTypeModal = (testType) => {
+        modal.innerHTML = `<div class="modal-content"><div class="modal-header"><h2>تعديل نوع تحليل</h2><button class="close-btn" onclick="closeModal()">&times;</button></div><form id="editTestTypeForm"><input type="hidden" id="edit_test_type_id" value="${testType.id}"><div class="form-group"><label>اسم التحليل*</label><input type="text" id="edit_test_name" value="${testType.test_name}" required></div><div class="form-group"><label>الوحدة</label><input type="text" id="edit_unit" value="${testType.unit || ''}"></div><div class="form-group"><label>نوع النتيجة*</label><select id="edit_result_type"><option value="number">رقمي</option><option value="text">نصي</option></select></div><div id="edit-range-inputs"></div><button type="submit" class="btn btn-warning">حفظ</button></form></div>`;
+        openModal();
+        const rts=document.getElementById("edit_result_type"), rid=document.getElementById("edit-range-inputs");
+        rts.value=testType.result_type||"number";
+        const updateEditUI = () => { rid.innerHTML = rts.value === "number" ? `<div class="form-group"><label>الأدنى</label><input type="number" step="any" id="edit_normal_range_low" value="${testType.normal_range_low||""}"></div><div class="form-group"><label>الأعلى</label><input type="number" step="any" id="edit_normal_range_high" value="${testType.normal_range_high||""}"></div>`:`<div class="form-group"><label>القيمة الطبيعية</label><input type="text" id="edit_normal_value_text" value="${testType.normal_value_text||""}"></div>`; };
+        updateEditUI(); rts.addEventListener("change", updateEditUI);
+        document.getElementById('editTestTypeForm').addEventListener('submit', handleEditTestTypeSubmit);
+    };
+
+    async function handleEditTestTypeSubmit(e) {
+        e.preventDefault();
+        const id = document.getElementById("edit_test_type_id").value;
+        const data = {test_name: document.getElementById("edit_test_name").value, unit: document.getElementById("edit_unit").value, result_type: document.getElementById("edit_result_type").value, normal_range_low: document.getElementById("edit_normal_range_low")?.value, normal_range_high: document.getElementById("edit_normal_range_high")?.value, normal_value_text: document.getElementById("edit_normal_value_text")?.value };
+        try {
+            const res = await fetch(`/api/lab/test-types/${id}`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.error);
+            showToast(result.message); closeModal(); await loadTestTypes(); openTestTypesModal();
+        } catch(t) { showToast(`فشل: ${t.message}`, true); }
+    }
+
+</script>
+</body>
+</html>

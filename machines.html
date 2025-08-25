@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>إدارة الماكينات</title>
+    <script src="vendor/feather.min.js"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        /* CSS styles remain the same as the last correct version */
+        .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; padding-bottom: 20px; border-bottom: 1px solid var(--border-color); }
+        .page-header h1 { font-size: 26px; margin: 0; color: var(--text-color); }
+        .header-actions .btn { margin-right: 10px; }
+        .header-actions .btn:last-child { margin-right: 0; }
+        .filter-bar { background-color: var(--card-bg); border-radius: var(--border-radius); padding: 20px; margin-bottom: 25px; box-shadow: var(--shadow); display: flex; flex-wrap: wrap; gap: 15px; align-items: center; }
+        .filter-bar input, .filter-bar select { flex: 1; min-width: 180px; padding: 10px 15px; border: 1px solid var(--border-color); border-radius: var(--border-radius-small); font-family: 'Tajawal', sans-serif; font-size: 15px; color: var(--text-color); background-color: var(--bg-color); box-sizing: border-box; transition: border-color 0.2s ease, box-shadow 0.2s ease; }
+        .filter-bar input:focus, .filter-bar select:focus { border-color: var(--primary-color); outline: none; box-shadow: 0 0 0 3px var(--primary-light); }
+        .table-container { overflow-x: auto; background-color: var(--card-bg); border-radius: var(--border-radius); box-shadow: var(--shadow); margin-bottom: 25px; }
+        table { width: 100%; border-collapse: collapse; font-size: 15px; white-space: nowrap; }
+        table th, table td { padding: 15px 20px; text-align: right; border-bottom: 1px solid var(--border-color); }
+        table th { background-color: var(--primary-light); color: var(--primary-color); font-weight: 700; text-transform: uppercase; }
+        table tbody tr:hover { background-color: var(--bg-color); }
+        table tbody tr:last-child td { border-bottom: none; }
+        .status-badge { display: inline-block; padding: 5px 12px; border-radius: 50px; font-size: 13px; font-weight: 700; text-align: center; color: white; }
+        .status-badge.نشط { background-color: var(--success-color); }
+        .status-badge.معطل { background-color: var(--danger-color); }
+        .status-badge.تحت-الصيانة { background-color: var(--warning-color); }
+        .actions-cell { width: 1%; text-align: center; }
+        .actions-container { display: flex; gap: 5px; justify-content: center; }
+        .actions-btn { background: none; border: 1px solid var(--border-color); border-radius: var(--border-radius-small); padding: 8px 10px; cursor: pointer; transition: all 0.2s ease; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; }
+        .actions-btn:hover { background-color: var(--primary-light); color: var(--primary-color); border-color: var(--primary-color); }
+        .actions-btn i { width: 18px; height: 18px; stroke-width: 2; }
+        .pagination { display: flex; justify-content: center; align-items: center; gap: 15px; margin-top: 25px; padding: 15px 20px; background-color: var(--card-bg); border-radius: var(--border-radius); box-shadow: var(--shadow); }
+        .pagination button { background-color: var(--primary-color); color: white; border: none; border-radius: var(--border-radius-small); padding: 10px 20px; cursor: pointer; font-family: 'Tajawal', sans-serif; font-size: 16px; transition: background-color 0.2s ease; }
+        .pagination button:hover:not(:disabled) { background-color: var(--primary-dark); }
+        .pagination button:disabled { background-color: var(--border-color); cursor: not-allowed; color: var(--text-muted); }
+        .pagination span { font-weight: 700; color: var(--text-color); }
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.4); justify-content: center; align-items: center; }
+        .modal.show { display: flex; }
+        .modal-content { background-color: var(--card-bg); margin: auto; padding: 30px; border-radius: var(--border-radius); box-shadow: var(--shadow); width: 100%; max-width: 700px; animation: slideIn 0.3s ease-out forwards; position: relative; border: 1px solid var(--border-color); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 15px; margin-bottom: 25px; }
+        .modal-header h2 { margin: 0; font-size: 22px; color: var(--primary-color); display: flex; align-items: center; gap: 10px; }
+        .close-btn { color: var(--text-muted); font-size: 30px; font-weight: bold; cursor: pointer; background: none; border: none; padding: 0; transition: color 0.2s ease; }
+        .close-btn:hover, .close-btn:focus { color: var(--danger-color); }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; font-weight: 500; margin-bottom: 8px; color: var(--text-color); font-size: 14px; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: var(--border-radius-small); font-family: 'Tajawal', sans-serif; font-size: 15px; color: var(--text-color); background-color: var(--card-bg); box-sizing: border-box; transition: border-color 0.2s ease, box-shadow 0.2s ease; }
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--primary-color); outline: none; box-shadow: 0 0 0 3px var(--primary-light); }
+        .form-group .error-message { color: var(--danger-color); font-size: 13px; margin-top: 5px; display: none; }
+        .form-group.has-error input, .form-group.has-error select, .form-group.has-error textarea { border-color: var(--danger-color); }
+        .btn-submit { background-color: var(--success-color); color: white; border: none; padding: 12px 25px; font-size: 16px; font-weight: 700; border-radius: var(--border-radius-small); cursor: pointer; transition: background-color 0.2s ease; }
+        .btn-submit:hover { background-color: #157347; }
+        .btn-warning { background-color: var(--warning-color); color: white; border: none; padding: 12px 25px; font-size: 16px; font-weight: 700; border-radius: var(--border-radius-small); cursor: pointer; transition: background-color 0.2s ease; }
+        .btn-warning:hover { background-color: #ffb300; }
+        .btn-danger { background-color: var(--danger-color); color: white; border: none; padding: 12px 25px; font-size: 16px; font-weight: 700; border-radius: var(--border-radius-small); cursor: pointer; transition: background-color 0.2s ease; }
+        .btn-danger:hover { background-color: #bb2d3b; }
+        .btn-primary { background-color: var(--primary-color); color: white; border: none; padding: 12px 25px; font-size: 16px; font-weight: 700; border-radius: var(--border-radius-small); cursor: pointer; transition: background-color 0.2s ease; }
+        .btn-primary:hover { background-color: var(--primary-dark); }
+        .btn-secondary { background-color: var(--border-color); color: var(--text-color); border: none; padding: 12px 25px; font-size: 16px; font-weight: 700; border-radius: var(--border-radius-small); cursor: pointer; transition: background-color 0.2s ease; }
+        .btn-secondary:hover { background-color: #e0e0e0; }
+        .toast { visibility: hidden; min-width: 250px; background-color: #333; color: #fff; text-align: center; border-radius: 8px; padding: 16px; position: fixed; z-index: 1001; right: 20px; bottom: 20px; font-size: 16px; box-shadow: 0 6px 20px rgba(0,0,0,0.2); opacity: 0; transition: opacity 0.3s, visibility 0.3s; }
+        .toast.show { visibility: visible; opacity: 1; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideIn { from { transform: translateY(-50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @media (max-width: 768px) { .filter-bar, .page-header, .header-actions { flex-direction: column; align-items: stretch; } .modal-content { max-width: 95%; padding: 15px; } }
+        /* تنسيقات خاصة بمودال تسجيل الصيانة */
+        .maintenance-type-tabs { display: flex; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); }
+        .maintenance-type-tabs button { flex-grow: 1; padding: 12px 20px; background: var(--bg-color); border: none; border-bottom: 2px solid transparent; font-size: 16px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; color: var(--text-muted); }
+        .maintenance-type-tabs button:hover { color: var(--primary-color); background: var(--primary-light); }
+        .maintenance-type-tabs button.active { color: var(--primary-color); border-bottom-color: var(--primary-color); background: var(--card-bg); }
+        .maintenance-form-section { display: none; }
+        .maintenance-form-section.active { display: block; }
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; }
+        .form-grid .full-width { grid-column: 1 / -1; }
+    </style>
+</head>
+<body>
+    <header class="main-header" id="header-placeholder"></header>
+    <main class="main-content">
+        <div class="container">
+            <div class="page-header">
+                <h1>إدارة الماكينات</h1>
+                <div class="header-actions">
+				    <button class="btn btn-secondary"><a href="water-log.html"><i ></i><span>محطات المياه</span></a></button>
+				    <button class="btn btn-secondary"><a href="machine_usage_report.html"><i data-feather="watch"></i><span>تقرير تشغيل الماكينات</span></a></button>
+                    <button class="btn btn-secondary" onclick="openImportMachinesModal()"><i data-feather="upload"></i> استيراد</button>
+                    <button class="btn btn-primary" onclick="openAddMachineModal()"><i data-feather="plus"></i> إضافة ماكينة</button>
+                    <button class="btn btn-success" onclick="openMachineReportModal()"><i data-feather="file-text"></i> تقرير صيانة الماكينات</button>
+                </div>
+            </div>
+            <div class="filter-bar">
+                <select id="wardFilter">
+                     <option value="">كل العنابر</option>
+                     <option value="عنبر السلبي">عنبر السلبي</option>
+                     <option value="عنبر الإيجابي C">عنبر الإيجابي C</option>
+                     <option value="عنبر الإيجابي B">عنبر الإيجابي B</option>
+                     <option value="عنبر الجراي زون (تعافى C)">عنبر الجراي زون (تعافى C)</option>
+                </select>
+                <select id="statusFilter">
+                    <option value="">كل الحالات</option>
+                    <option value="نشط">نشط</option>
+                    <option value="معطل">معطل</option>
+                    <option value="تحت الصيانة">تحت الصيانة</option>
+                </select>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>الرقم المسلسل</th>
+                            <th>الماركة</th>
+                            <th>الموديل</th>
+                            <th>العنبر</th>
+                            <th>الوحدة الداخلية</th> <th>حالة الجهاز</th>
+                            <th>آخر صيانة</th>
+                            <th class="actions-cell">إجراءات</th>
+                        </tr>
+                    </thead>
+                    <tbody id="machinesBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+    <footer class="main-footer" id="footer-placeholder"></footer>
+    
+    <div id="main-modal" class="modal"></div>
+    <div id="toast" class="toast"></div>
+
+    <div id="maintenanceRecordModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="maintenanceModalTitle"><i data-feather="tool"></i> تسجيل صيانة لـ: </h2>
+                <button class="close-btn" onclick="closeModal('maintenanceRecordModal')">&times;</button>
+            </div>
+            <div style="margin-bottom: 20px;">
+                <p>الرقم المسلسل: <strong id="maintenanceMachineSerial"></strong></p>
+                <p>العنبر: <strong id="maintenanceMachineWard"></strong></p>
+                <p>الوحدة الداخلية: <strong id="maintenanceMachineInternalUnit"></strong></p> </div>
+
+            <div class="maintenance-type-tabs">
+                <button id="tabPreventive" class="active">صيانة وقائية</button>
+                <button id="tabCurative">صيانة دورية</button>
+            </div>
+
+            <div id="preventiveMaintenanceFormSection" class="maintenance-form-section active">
+                <form id="preventiveMaintenanceForm">
+                    <input type="hidden" id="pm_machine_id">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="pm_maintenance_date">تاريخ الفحص*</label>
+                            <input type="date" id="pm_maintenance_date" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="pm_technician_name">اسم الفني*</label>
+                            <input type="text" id="pm_technician_name" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="pm_visitor_name">القائم بالزيارة (اختياري)</label>
+                            <input type="text" id="pm_visitor_name">
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="pm_notes">ملاحظات</label>
+                            <textarea id="pm_notes" rows="3"></textarea>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width:100%; margin-top:20px;">💾 حفظ صيانة وقائية</button>
+                </form>
+            </div>
+
+            <div id="curativeMaintenanceFormSection" class="maintenance-form-section">
+                <form id="curativeMaintenanceForm">
+                    <input type="hidden" id="cm_machine_id">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="cm_report_date">تاريخ البلاغ*</label>
+                            <input type="date" id="cm_report_date" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="cm_request_number">رقم الطلب (اختياري)</label>
+                            <input type="text" id="cm_request_number">
+                        </div>
+                        <div class="form-group">
+                            <label for="cm_repair_date">تاريخ الإصلاح (اختياري)</label>
+                            <input type="date" id="cm_repair_date">
+                        </div>
+                        <div class="form-group">
+                            <label for="cm_engineer_name">اسم المهندس*</label>
+                            <input type="text" id="cm_engineer_name" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="cm_cost">التكلفة (اختياري)</label>
+                            <input type="number" step="0.01" id="cm_cost">
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="cm_failure_description">وصف العطل*</label>
+                            <textarea id="cm_failure_description" rows="3" required></textarea>
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="cm_parts_details">تفاصيل قطع الغيار (اختياري)</label>
+                            <textarea id="cm_parts_details" rows="3"></textarea>
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="cm_repair_notes">ملاحظات الإصلاح (اختياري)</label>
+                            <textarea id="cm_repair_notes" rows="3"></textarea>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-warning" style="width:100%; margin-top:20px;">💾 حفظ صيانة علاجية</button>
+                </form>
+            </div>
+
+            <div id="maintenanceHistory" style="margin-top: 25px;">
+                <h4>سجل الصيانة لهذه الماكينة:</h4>
+                <div style="max-height: 200px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: var(--border-radius-small); padding: 10px;">
+                    <p style="text-align: center; color: var(--text-muted);">لا توجد سجلات صيانة بعد.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+<script>
+    // === المتغيرات والثوابت العامة ===
+    const modal = document.getElementById('main-modal'); // المودال الرئيسي للعمليات العامة (إضافة/تعديل ماكينة، استيراد)
+    const maintenanceRecordModal = document.getElementById('maintenanceRecordModal'); // المودال الجديد لتسجيل الصيانة
+    const toast = document.getElementById("toast"); // عنصر رسائل Toast
+
+    // === دوال مساعدة عامة ===
+
+    /**
+     * تعرض رسالة Toast للمستخدم.
+     * @param {string} message - الرسالة المراد عرضها.
+     * @param {boolean} isError - إذا كانت true، تعرض رسالة خطأ (بلون أحمر).
+     */
+    function showToast(message, isError = false) {
+        toast.textContent = message;
+        toast.style.backgroundColor = isError ? "var(--danger-color)" : "var(--success-color)";
+        toast.classList.add('show'); // إضافة فئة show لتفعيل الظهور
+        // إخفاء الرسالة بعد 3 ثوانٍ
+        setTimeout(() => { toast.classList.remove("show"); }, 3000);
+    }
+
+    /**
+     * تفتح مودال معين.
+     * @param {string} modalId - ID المودال المراد فتحه.
+     */
+    function openModal(modalId) {
+        document.getElementById(modalId).classList.add('show');
+    }
+
+    /**
+     * تغلق مودال معين وتمسح محتواه إذا كان المودال الرئيسي.
+     * @param {string} modalId - ID المودال المراد إغلاقه.
+     */
+    function closeModal(modalId) {
+        const targetModal = document.getElementById(modalId);
+        if (targetModal) {
+            targetModal.classList.remove('show');
+            if (modalId === 'main-modal') { // فقط المودال الرئيسي يتم مسح محتواه ديناميكياً
+                targetModal.innerHTML = '';
+            }
+            // عند إغلاق مودال الصيانة، قم بمسح الحقول
+            if (modalId === 'maintenanceRecordModal') {
+                document.getElementById('preventiveMaintenanceForm').reset();
+                document.getElementById('curativeMaintenanceForm').reset();
+                // إعادة تفعيل تبويب الوقائية واغلاق العلاجية
+                document.getElementById('tabPreventive').classList.add('active');
+                document.getElementById('tabCurative').classList.remove('active');
+                document.getElementById('preventiveMaintenanceFormSection').classList.add('active');
+                document.getElementById('curativeMaintenanceFormSection').classList.remove('active');
+            }
+        }
+    }
+
+    // === دوال إدارة الماكينات (عرض، إضافة، تعديل، حذف، استيراد) ===
+
+    let currentPage = 1;
+
+    async function loadMachines() {
+        const status = document.getElementById('statusFilter').value;
+        const ward = document.getElementById('wardFilter').value;
+        try {
+            const res = await fetch(`/api/machines?status=${status}&ward=${ward}`);
+            const machines = await res.json();
+            const tbody = document.getElementById('machinesBody');
+            tbody.innerHTML = '';
+
+            if (machines.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; padding: 20px;">لا توجد ماكينات تطابق الفلترة.</td></tr>`;
+                return;
+            }
+
+            machines.forEach(machine => {
+                let statusClass = machine.status.replace(/\s+/g, '-');
+                const lastMaintenanceDate = machine.last_maintenance ? new Date(machine.last_maintenance).toLocaleDateString('ar-EG') : '-';
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${machine.serial_number}</td>
+                    <td>${machine.brand || '-'}</td>
+                    <td>${machine.model || '-'}</td>
+                    <td>${machine.ward || '-'}</td>
+                    <td>${machine.internal_unit || '-'}</td> <td><span class="status-badge ${statusClass}">${machine.status || '-'}</span></td>
+                    <td>${lastMaintenanceDate}</td>
+                    <td class="actions-cell">
+                        <div class="actions-container">
+                            <button class="actions-btn" title="تسجيل صيانة" onclick='openMaintenanceRecordModal(${JSON.stringify(machine)})'><i data-feather="tool"></i></button>
+                            <button class="actions-btn" title="تعديل بيانات الماكينة" onclick='openEditMachineModal(${JSON.stringify(machine)})'><i data-feather="edit-2"></i></button>
+                            <button class="actions-btn" title="حذف الماكينة" onclick='confirmDeleteMachine(${machine.id}, "${machine.serial_number}")'><i data-feather="trash-2"></i></button>
+                        </div>
+                    </td>`;
+                tbody.appendChild(row);
+            });
+            feather.replace();
+        } catch (err) {
+            console.error('خطأ في تحميل الماكينات:', err);
+            document.getElementById('machinesBody').innerHTML = `<tr><td colspan="8" style="text-align: center; color: red; padding: 20px;">حدث خطأ أثناء تحميل البيانات.</td></tr>`;
+        }
+    }
+
+    function openAddMachineModal() {
+        modal.innerHTML = `
+            <div class="modal-content">
+                <div class="modal-header"><h2><i data-feather="plus-circle"></i> إضافة ماكينة جديدة</h2><button class="close-btn" onclick="closeModal('main-modal')">&times;</button></div>
+                <form id="addMachineForm">
+                    <div class="form-grid">
+                        <div class="form-group"><label>الرقم المسلسل*</label><input type="text" id="add_serial_number" required></div>
+                        <div class="form-group"><label>الماركة</label><input type="text" id="add_brand"></div>
+                        <div class="form-group"><label>الموديل</label><input type="text" id="add_model"></div>
+                        <div class="form-group">
+                            <label>العنبر*</label>
+                            <select id="add_ward" required>
+                                 <option value="">اختر العنبر...</option>
+                                 <option value="عنبر السلبي">عنبر السلبي</option>
+                                 <option value="عنبر الإيجابي C">عنبر الإيجابي C</option>
+                                 <option value="عنبر الإيجابي B">عنبر الإيجابي B</option>
+                                 <option value="عنبر الجراي زون (تعافى C)">عنبر الجراي زون (تعافى C)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>الوحدة الداخلية*</label> <select id="add_internal_unit" required>
+                                <option value="">اختر الوحدة الداخلية...</option>
+                                <option value="مستشفى طيبة">مستشفى طيبة</option>
+                                <option value="وحدة الكلى القديمة">وحدة الكلى القديمة</option>
+                                <option value="وحدة كلى الكيمان">وحدة كلى الكيمان</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>حالة الجهاز*</label>
+                            <select id="add_status" required>
+                                <option value="نشط">نشط</option>
+                                <option value="معطل">معطل</option>
+                                <option value="تحت الصيانة">تحت الصيانة</option>
+                            </select>
+                        </div>
+                        <div class="form-group"><label>تاريخ آخر صيانة</label><input type="date" id="add_last_maintenance"></div>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width:100%; margin-top: 20px;">💾 حفظ الماكينة</button>
+                </form>
+            </div>`;
+        feather.replace();
+        openModal('main-modal');
+        document.getElementById('addMachineForm').addEventListener('submit', handleAddMachineSubmit);
+    }
+
+    async function handleAddMachineSubmit(event) {
+        event.preventDefault();
+        const data = {
+            serial_number: document.getElementById('add_serial_number').value,
+            brand: document.getElementById('add_brand').value,
+            model: document.getElementById('add_model').value,
+            ward: document.getElementById('add_ward').value,
+            internal_unit: document.getElementById('add_internal_unit').value, // جلب الوحدة الداخلية
+            status: document.getElementById('add_status').value,
+            last_maintenance: document.getElementById('add_last_maintenance').value
+        };
+        // التحقق من الحقول المطلوبة إضافياً في الواجهة
+        if (!data.serial_number || !data.ward || !data.internal_unit || !data.status) {
+            showToast('الرجاء تعبئة كل الحقول المطلوبة (الرقم المسلسل، العنبر، الوحدة الداخلية، الحالة).', true);
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/machines', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error);
+            showToast(result.message);
+            closeModal('main-modal');
+            loadMachines();
+        } catch (error) { showToast(`فشل إضافة الماكينة: ${error.message}`, true); }
+    }
+
+    function openEditMachineModal(machine) {
+        modal.innerHTML = `
+            <div class="modal-content">
+                <div class="modal-header"><h2><i data-feather="edit"></i> تعديل بيانات: ${machine.serial_number}</h2><button class="close-btn" onclick="closeModal('main-modal')">&times;</button></div>
+                <form id="editMachineForm">
+                    <input type="hidden" id="edit_id" value="${machine.id}">
+                     <div class="form-grid">
+                        <div class="form-group"><label>الرقم المسلسل</label><input type="text" value="${machine.serial_number}" readonly></div>
+                        <div class="form-group"><label>الماركة</label><input type="text" id="edit_brand" value="${machine.brand || ''}"></div>
+                        <div class="form-group"><label>الموديل</label><input type="text" id="edit_model" value="${machine.model || ''}"></div>
+                        <div class="form-group">
+                            <label>العنبر*</label>
+                            <select id="edit_ward" required>
+                                 <option value="">اختر العنبر...</option>
+                                 <option value="عنبر السلبي">عنبر السلبي</option>
+                                 <option value="عنبر الإيجابي C">عنبر الإيجابي C</option>
+                                 <option value="عنبر الإيجابي B">عنبر الإيجابي B</option>
+                                 <option value="عنبر الجراي زون (تعافى C)">عنبر الجراي زون (تعافى C)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>الوحدة الداخلية*</label> <select id="edit_internal_unit" required>
+                                <option value="">اختر الوحدة الداخلية...</option>
+                                <option value="مستشفى طيبة">مستشفى طيبة</option>
+                                <option value="وحدة الكلى القديمة">وحدة الكلى القديمة</option>
+                                <option value="وحدة كلى الكيمان">وحدة كلى الكيمان</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>حالة الجهاز*</label>
+                            <select id="edit_status" required>
+                                <option value="نشط">نشط</option><option value="معطل">معطل</option><option value="تحت الصيانة">تحت الصيانة</option>
+                            </select>
+                        </div>
+                        <div class="form-group"><label>تاريخ آخر صيانة</label><input type="date" id="edit_last_maintenance" value="${machine.last_maintenance || ''}"></div>
+                    </div>
+                    <button type="submit" class="btn btn-warning" style="width:100%; margin-top: 20px;">💾 حفظ التعديلات</button>
+                </form>
+            </div>`;
+        // تعيين القيمة الحالية لـ العنبر وحالة الجهاز والوحدة الداخلية
+        document.getElementById('edit_ward').value = machine.ward || '';
+        document.getElementById('edit_internal_unit').value = machine.internal_unit || ''; // تعيين الوحدة الداخلية
+        document.getElementById('edit_status').value = machine.status || 'نشط';
+        feather.replace();
+        openModal('main-modal');
+        document.getElementById('editMachineForm').addEventListener('submit', handleEditMachineSubmit);
+    }
+    
+    async function handleEditMachineSubmit(event) {
+        event.preventDefault();
+        const id = document.getElementById('edit_id').value;
+        const data = {
+            brand: document.getElementById('edit_brand').value,
+            model: document.getElementById('edit_model').value,
+            ward: document.getElementById('edit_ward').value,
+            internal_unit: document.getElementById('edit_internal_unit').value, // جلب الوحدة الداخلية
+            status: document.getElementById('edit_status').value,
+            last_maintenance: document.getElementById('edit_last_maintenance').value
+        };
+        // التحقق من الحقول المطلوبة إضافياً في الواجهة
+        if (!data.ward || !data.internal_unit || !data.status) {
+            showToast('الرجاء تعبئة كل الحقول المطلوبة (العنبر، الوحدة الداخلية، الحالة).', true);
+            return;
+        }
+        try {
+            const response = await fetch(`/api/machines/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error);
+            showToast(result.message);
+            closeModal('main-modal');
+            loadMachines();
+        } catch (error) { showToast(`فشل تعديل الماكينة: ${error.message}`, true); }
+    }
+    
+    // --- START: Import Functions ---
+    function openImportMachinesModal() {
+        modal.innerHTML = `
+            <div class="modal-content" style="max-width: 500px;">
+                <div class="modal-header">
+                    <h2><i data-feather="upload"></i> استيراد الماكينات من Excel</h2>
+                    <button class="close-btn" onclick="closeModal('main-modal')">&times;</button>
+                </div>
+                <p style="margin-bottom: 20px; color: var(--text-muted);">
+                    يرجى تحميل ملف Excel يحتوي على بيانات الماكينات.
+                    <a href="/api/machines/template/download" target="_blank" style="font-weight: 500;">
+                        <i data-feather="download"></i> تحميل النموذج
+                    </a>
+                </p>
+                <form id="importMachinesForm" enctype="multipart/form-data">
+                    <div class="form-group">
+                        <label for="excelFile">اختر ملف Excel</label>
+                        <input type="file" id="excelFile" accept=".xlsx, .xls" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width:100%;">استيراد</button>
+                </form>
+            </div>
+        `;
+        feather.replace();
+        openModal('main-modal');
+        document.getElementById('importMachinesForm').addEventListener('submit', handleImportMachinesSubmit);
+    }
+
+    async function handleImportMachinesSubmit(event) {
+        event.preventDefault();
+        const fileInput = document.getElementById('excelFile');
+        if (!fileInput.files[0]) {
+            showToast('الرجاء اختيار ملف أولاً.', true);
+            return;
+        }
+        const formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+
+        try {
+            const response = await fetch('/api/machines/import', { method: 'POST', body: formData });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.details || result.error);
+            showToast(result.message);
+            closeModal('main-modal');
+            loadMachines();
+        } catch (error) {
+            showToast(`فشل الاستيراد: ${error.message}`, true);
+        }
+    }
+    // --- END: Import Functions ---
+
+
+    async function confirmDeleteMachine(id, serialNumber) {
+        if (confirm(`هل أنت متأكد من حذف الماكينة "${serialNumber}"؟`)) {
+            try {
+                const response = await fetch(`/api/machines/${id}`, { method: 'DELETE' });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error);
+                showToast(result.message);
+                loadMachines();
+            } catch (error) { showToast(`فشل حذف الماكينة: ${error.message}`, true); }
+        }
+    }
+
+    // === دوال تسجيل الصيانة (الجديدة) ===
+
+    let currentMachineForMaintenance = null; // لتخزين الماكينة الحالية التي يتم تسجيل صيانتها
+
+    /**
+     * تفتح مودال تسجيل الصيانة وتعبئ بيانات الماكينة.
+     * @param {object} machine - كائن الماكينة المراد تسجيل صيانة لها.
+     */
+    function openMaintenanceRecordModal(machine) {
+        currentMachineForMaintenance = machine; // حفظ الماكينة الحالية
+        document.getElementById('maintenanceModalTitle').innerHTML = `<i data-feather="tool"></i> تسجيل صيانة لـ: ${machine.serial_number}`;
+        document.getElementById('maintenanceMachineSerial').textContent = machine.serial_number;
+        document.getElementById('maintenanceMachineWard').textContent = machine.ward || '-';
+        document.getElementById('maintenanceMachineInternalUnit').textContent = machine.internal_unit || '-'; // عرض الوحدة الداخلية هنا
+        
+        document.getElementById('pm_machine_id').value = machine.id;
+        document.getElementById('cm_machine_id').value = machine.id;
+
+        // تعيين تاريخ اليوم كقيمة افتراضية لحقول التاريخ
+        const today = new Date().toISOString().split('T')[0];
+        document.getElementById('pm_maintenance_date').value = today;
+        document.getElementById('cm_report_date').value = today;
+
+        // تفعيل أول تاب بشكل افتراضي وعرض الفورم الخاص بها
+        document.getElementById('tabPreventive').classList.add('active');
+        document.getElementById('tabCurative').classList.remove('active');
+        document.getElementById('preventiveMaintenanceFormSection').classList.add('active');
+        document.getElementById('curativeMaintenanceFormSection').classList.remove('active');
+
+        openModal('maintenanceRecordModal'); // فتح مودال تسجيل الصيانة
+        feather.replace(); // تفعيل الأيقونات
+        
+        // ربط مستمعات الأحداث لزر التبديل بين التابات (يجب أن يتم هذا داخل الدالة التي تفتح المودال)
+        document.getElementById('tabPreventive').onclick = () => showMaintenanceTab('preventive');
+        document.getElementById('tabCurative').onclick = () => showMaintenanceTab('curative');
+
+        // ربط مستمعات الأحداث لنماذج الصيانة (يجب أن يتم هذا داخل الدالة التي تفتح المودال)
+        document.getElementById('preventiveMaintenanceForm').addEventListener('submit', handlePreventiveMaintenanceSubmit);
+        document.getElementById('curativeMaintenanceForm').addEventListener('submit', handleCurativeMaintenanceSubmit);
+
+        // تحميل سجلات الصيانة السابقة للماكينة
+        loadMachineMaintenances(machine.id);
+    }
+
+    /**
+     * تعرض التاب (القسم) المطلوب في مودال تسجيل الصيانة.
+     * @param {string} type - نوع الصيانة ('preventive' أو 'curative').
+     */
+    function showMaintenanceTab(type) {
+        if (type === 'preventive') {
+            document.getElementById('tabPreventive').classList.add('active');
+            document.getElementById('tabCurative').classList.remove('active');
+            document.getElementById('preventiveMaintenanceFormSection').classList.add('active');
+            document.getElementById('curativeMaintenanceFormSection').classList.remove('active');
+        } else {
+            document.getElementById('tabPreventive').classList.remove('active');
+            document.getElementById('tabCurative').classList.add('active');
+            document.getElementById('preventiveMaintenanceFormSection').classList.remove('active');
+            document.getElementById('curativeMaintenanceFormSection').classList.add('active');
+        }
+    }
+
+    /**
+     * تعالج إرسال نموذج الصيانة الوقائية.
+     * @param {Event} event - حدث الإرسال.
+     */
+    async function handlePreventiveMaintenanceSubmit(event) {
+        event.preventDefault();
+        const machine_id = document.getElementById('pm_machine_id').value;
+        const maintenance_date = document.getElementById('pm_maintenance_date').value;
+        const technician_name = document.getElementById('pm_technician_name').value;
+        const visitor_name = document.getElementById('pm_visitor_name').value;
+        const notes = document.getElementById('pm_notes').value;
+        const section = currentMachineForMaintenance.ward || ''; // استخدام العنبر كقسم
+
+        if (!maintenance_date || !technician_name) {
+            showToast('الرجاء إدخال تاريخ الفحص واسم الفني.', true);
+            return;
+        }
+
+        const data = {
+            machine_id, maintenance_date, technician_name, visitor_name, notes, section
+        };
+
+        try {
+            const response = await fetch('/api/maintenances/preventive', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(data)
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error);
+            showToast(result.message);
+            document.getElementById('preventiveMaintenanceForm').reset(); // مسح الفورم
+            // تحديث سجل الصيانة بعد الإضافة
+            loadMachineMaintenances(machine_id); 
+            // تحديث تاريخ آخر صيانة في جدول الماكينات الرئيسي (إذا كان هذا هو أحدث تاريخ)
+            loadMachines(); 
+        } catch (error) {
+            showToast(`فشل حفظ صيانة وقائية: ${error.message}`, true);
+        }
+    }
+
+    /**
+     * تعالج إرسال نموذج الصيانة العلاجية.
+     * @param {Event} event - حدث الإرسال.
+     */
+    async function handleCurativeMaintenanceSubmit(event) {
+        event.preventDefault();
+        const machine_id = document.getElementById('cm_machine_id').value;
+        const report_date = document.getElementById('cm_report_date').value;
+        const request_number = document.getElementById('cm_request_number').value;
+        const repair_date = document.getElementById('cm_repair_date').value;
+        const engineer_name = document.getElementById('cm_engineer_name').value;
+        const cost = document.getElementById('cm_cost').value;
+        const parts_details = document.getElementById('cm_parts_details').value;
+        const failure_description = document.getElementById('cm_failure_description').value;
+        const repair_notes = document.getElementById('cm_repair_notes').value;
+
+        if (!report_date || !engineer_name || !failure_description) {
+            showToast('الرجاء إدخال تاريخ البلاغ واسم المهندس ووصف العطل.', true);
+            return;
+        }
+
+        const data = {
+            machine_id, report_date, request_number, repair_date, engineer_name,
+            cost: parseFloat(cost) || 0, parts_details, failure_description, repair_notes
+        };
+
+        try {
+            const response = await fetch('/api/maintenances/curative', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(data)
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error);
+            showToast(result.message);
+            document.getElementById('curativeMaintenanceForm').reset(); // مسح الفورم
+            // تحديث سجل الصيانة بعد الإضافة
+            loadMachineMaintenances(machine_id); 
+            // تحديث تاريخ آخر صيانة في جدول الماكينات الرئيسي (إذا كانت هذه هي أحدث تاريخ)
+            loadMachines(); 
+        } catch (error) {
+            showToast(`فشل حفظ صيانة علاجية: ${error.message}`, true);
+        }
+    }
+
+    /**
+     * تحمل وتعرض سجلات الصيانة (الوقائية والعلاجية) لماكينة معينة.
+     * @param {number} machineId - معرف الماكينة.
+     */
+    async function loadMachineMaintenances(machineId) {
+        const historyDiv = document.getElementById('maintenanceHistory').querySelector('div');
+        historyDiv.innerHTML = '<p style="text-align: center; color: var(--text-muted);">جاري تحميل سجل الصيانة...</p>';
+        try {
+            const preventiveRes = await fetch(`/api/maintenances/preventive?machine_id=${machineId}`);
+            const curativeRes = await fetch(`/api/maintenances/curative?machine_id=${machineId}`);
+            
+            const preventiveData = await preventiveRes.json();
+            const curativeData = await curativeRes.json();
+
+            let historyHtml = '<h4>صيانة وقائية:</h4>';
+            if (preventiveData.length > 0) {
+                historyHtml += '<ul>';
+                preventiveData.forEach(pm => {
+                    historyHtml += `<li>بتاريخ: ${pm.maintenance_date} - الفني: ${pm.technician_name} (${pm.notes || 'لا توجد ملاحظات'})</li>`;
+                });
+                historyHtml += '</ul>';
+            } else {
+                historyHtml += '<p>لا توجد سجلات صيانة وقائية.</p>';
+            }
+
+            historyHtml += '<h4>صيانة علاجية:</h4>';
+            if (curativeData.length > 0) {
+                historyHtml += '<ul>';
+                curativeData.forEach(cm => {
+                    historyHtml += `<li>بلاغ بتاريخ: ${cm.report_date} - عطل: ${cm.failure_description} - مهندس: ${cm.engineer_name}</li>`;
+                });
+                historyHtml += '</ul>';
+            } else {
+                historyHtml += '<p>لا توجد سجلات صيانة علاجية.</p>';
+            }
+            historyDiv.innerHTML = historyHtml;
+
+        } catch (err) {
+            console.error('خطأ في تحميل سجل الصيانة:', err);
+            historyDiv.innerHTML = '<p style="color:red; text-align:center;">فشل تحميل سجل الصيانة.</p>';
+        }
+    }
+
+
+    // === دوال تقارير الماكينات ===
+
+    /**
+     * تفتح مودال لطباعة تقارير صيانة الماكينات.
+     */
+    function openMachineReportModal() {
+        modal.innerHTML = `
+            <div class="modal-content" style="max-width: 500px;">
+                <div class="modal-header">
+                    <h2><i data-feather="file-text"></i> تقرير صيانة الماكينات</h2>
+                    <button class="close-btn" onclick="closeModal('main-modal')">&times;</button>
+                </div>
+                <form id="machineReportForm">
+                    <div class="form-group">
+                        <label for="reportPeriodType">نوع الفترة:</label>
+                        <select id="reportPeriodType" required>
+                            <option value="monthly">شهري</option>
+                            <option value="quarterly">ربع سنوي</option>
+                            <option value="semi-annually">نصف سنوي</option>
+                            <option value="annually">سنوي</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="reportDate">تاريخ الفترة:</label>
+                        <input type="month" id="reportDate" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width:100%;">إنشاء التقرير</button>
+                </form>
+            </div>
+        `;
+        openModal('main-modal');
+        feather.replace();
+
+        // تعيين قيمة افتراضية لحقل التاريخ (الشهر الحالي)
+        const today = new Date();
+        document.getElementById('reportDate').value = `${today.getFullYear()}-${(today.getMonth() + 1).toString().padStart(2, '0')}`;
+
+        document.getElementById('machineReportForm').addEventListener('submit', handleMachineReportSubmit);
+    }
+
+    /**
+     * تعالج إرسال نموذج تقرير صيانة الماكينات.
+     * @param {Event} event - حدث الإرسال.
+     */
+    function handleMachineReportSubmit(event) {
+        event.preventDefault();
+        const periodType = document.getElementById('reportPeriodType').value;
+        const reportDate = document.getElementById('reportDate').value; // असाल-MM
+
+        if (!reportDate) {
+            showToast('الرجاء اختيار تاريخ الفترة لإنشاء التقرير.', true);
+            return;
+        }
+
+        // هنا نفتح صفحة التقرير الجديدة، وسنمرر لها نوع الفترة والتاريخ
+        window.open(`machine-report.html?periodType=${periodType}&reportDate=${reportDate}`, '_blank');
+        closeModal('main-modal');
+    }
+
+
+    // === ربط الأحداث عند تحميل الصفحة ===
+
+    document.getElementById('statusFilter').addEventListener('change', loadMachines);
+    document.getElementById('wardFilter').addEventListener('change', loadMachines);
+    
+    // إغلاق المودالات عند النقر خارجها أو الضغط على Escape
+    window.onclick = (event) => { 
+        // تحقق مما إذا كان النقر خارج المودال الرئيسي أو مودال الصيانة
+        if (event.target === modal) closeModal('main-modal');
+        if (event.target === maintenanceRecordModal) closeModal('maintenanceRecordModal');
+    };
+    document.addEventListener('keydown', (event) => { 
+        if (event.key === 'Escape') { 
+            closeModal('main-modal'); // حاول إغلاق المودال الرئيسي
+            closeModal('maintenanceRecordModal'); // حاول إغلاق مودال الصيانة
+        } 
+    });
+    
+    // تحميل الماكينات عند تحميل الصفحة لأول مرة (بعد تحميل الهيدر والفوتر)
+    // هذا الجزء تم نقله من أعلى لضمان تحميل الهيكل أولاً
+    Promise.all([
+        fetch('includes/header.html').then(res => res.text()),
+        fetch('includes/footer.html').then(res => res.text())
+    ]).then(([headerHtml, footerHtml]) => {
+        document.getElementById('header-placeholder').innerHTML = headerHtml;
+        document.getElementById('footer-placeholder').innerHTML = footerHtml;
+        feather.replace();
+        loadMachines();
+    });
+</script>
+</body>
+</html>

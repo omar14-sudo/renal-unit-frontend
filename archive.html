@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>استعراض الأرشيف</title>
+    <script src="vendor/feather.min.js"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .archive-container {
+            padding: 25px;
+            background-color: var(--card-bg);
+            border-radius: var(--border-radius-medium);
+            box-shadow: var(--shadow-light);
+        }
+        .archive-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--border-color);
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        .tabs {
+            display: flex;
+            gap: 10px;
+        }
+        .tabs .btn {
+            background-color: var(--primary-light);
+            color: var(--primary-color);
+            border-color: var(--border-color);
+            box-shadow: none;
+        }
+        .tabs .btn.active {
+            background-color: var(--primary-color);
+            color: white;
+            border-color: var(--primary-color);
+            box-shadow: var(--shadow-light);
+        }
+        .search-bar {
+            min-width: 300px;
+        }
+        .search-bar input {
+            width: 100%;
+            padding: 10px 15px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--border-radius-small);
+            font-size: 1rem;
+        }
+        .table-container {
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 15px;
+            white-space: nowrap;
+        }
+        table th, table td {
+            padding: 12px 15px;
+            text-align: right;
+            border-bottom: 1px solid var(--border-color);
+        }
+        table th {
+            background-color: var(--primary-light);
+            font-weight: 700;
+        }
+        .pagination {
+             display: flex; justify-content: center; align-items: center; gap: 15px;
+             margin-top: 25px;
+        }
+        .pagination button {
+             background-color: var(--primary-color); color: white; border: none;
+             border-radius: var(--border-radius-small); padding: 10px 20px; cursor: pointer;
+             transition: background-color 0.2s ease;
+        }
+        .pagination button:disabled { background-color: var(--border-color); cursor: not-allowed; }
+        .pagination span { font-weight: 700; }
+        /* Actions button style */
+        .actions-cell {
+            width: 1%;
+            text-align: center;
+        }
+        .actions-btn {
+            background: none;
+            border: 1px solid var(--border-color);
+            border-radius: var(--border-radius-small);
+            padding: 8px 10px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            color: var(--text-muted);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .actions-btn:hover {
+            background-color: var(--primary-light);
+            color: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+        .actions-btn i {
+            width: 18px;
+            height: 18px;
+            stroke-width: 2;
+        }
+    </style>
+</head>
+<body>
+    <header class="main-header" id="header-placeholder"></header>
+    <main class="main-content">
+        <div class="container">
+            <div class="archive-container">
+                <div class="archive-controls">
+                    <div class="tabs">
+                        <button class="btn active" data-type="patients">أرشيف المرضى</button>
+                        <button class="btn" data-type="staff">أرشيف الموظفين</button>
+                        <button class="btn" data-type="sessions">أرشيف الجلسات</button>
+                    </div>
+                    <div class="search-bar">
+                        <input type="text" id="searchInput" placeholder="ابحث في الأرشيف...">
+                    </div>
+                </div>
+
+                <div class="table-container" id="table-container">
+                    </div>
+
+                <div class="pagination" id="pagination-controls"></div>
+            </div>
+        </div>
+    </main>
+    <footer class="main-footer" id="footer-placeholder"></footer>
+    <div id="toast" class="toast"></div>
+
+<script>
+    // **الجزء الذي تم نقله (خارج DOMContentLoaded) لجعل الدوال متاحة عالمياً**
+
+    function showToast(message, isError = false) {
+        let toastDiv = document.getElementById("toast");
+        if (!toastDiv) {
+            toastDiv = document.createElement('div');
+            toastDiv.id = 'toast';
+            toastDiv.className = 'toast';
+            document.body.appendChild(toastDiv);
+        }
+        toastDiv.textContent = message;
+        toastDiv.classList.remove('success', 'danger', 'warning', 'info'); // لإزالة الفئات السابقة
+        // استخدام متغيرات CSS للألوان
+        if (isError) {
+            toastDiv.style.backgroundColor = "var(--danger-color)";
+        } else {
+            toastDiv.style.backgroundColor = "var(--success-color)";
+        }
+        toastDiv.classList.add('show');
+        setTimeout(() => {
+            toastDiv.classList.remove('show');
+        }, 3000);
+    }
+
+    async function confirmUnarchivePatient(patientId, patientName) {
+        if (confirm(`هل أنت متأكد من استعادة المريض "${patientName}"؟ سيتم نقله مرة أخرى إلى قائمة المرضى النشطين مع جميع جلساته.`)) {
+            try {
+                const response = await fetch('/api/archive/patient-unarchive', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ patientId: patientId })
+                });
+                const result = await response.json();
+                if (!response.ok) {
+                    // إذا كان هناك خطأ بسبب تكرار مفتاح فريد (UNIQUE constraint)
+                    if (response.status === 409) {
+                        throw new Error(result.error || 'فشل الاستعادة: قد يكون الرقم الطبي أو القومي للمريض موجودًا بالفعل في قائمة المرضى النشطين.');
+                    } else {
+                        throw new Error(result.error || 'فشل غير معروف.');
+                    }
+                }
+                showToast(`✅ ${result.message}`);
+                // تأكد أن loadArchivedData() يتم استدعاؤها بعد تعريفها في DOMContentLoaded
+                // تم جعلها متاحة عالميا من خلال window.loadArchivedData
+                window.loadArchivedData(); // إعادة تحميل بيانات الأرشيف بعد الاستعادة
+            } catch (error) {
+                showToast(`❌ حدث خطأ أثناء استعادة المريض: ${error.message}`, true);
+            }
+        }
+    }
+
+
+    document.addEventListener('DOMContentLoaded', () => {
+        // --- تحميل الهيكل والبدء ---
+        Promise.all([
+            fetch('includes/header.html').then(res => res.text()),
+            fetch('includes/footer.html').then(res => res.text())
+        ]).then(([headerHtml, footerHtml]) => {
+            document.getElementById('header-placeholder').innerHTML = headerHtml;
+            document.getElementById('footer-placeholder').innerHTML = footerHtml;
+            feather.replace();
+            initializeApp();
+        });
+
+        const state = {
+            activeType: 'patients',
+            currentPage: 1,
+            searchQuery: '',
+        };
+
+        function initializeApp() {
+            setupEventListeners();
+            loadArchivedData();
+        }
+
+        function setupEventListeners() {
+            document.querySelectorAll('.tabs .btn').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    document.querySelector('.tabs .btn.active').classList.remove('active');
+                    e.target.classList.add('active');
+                    state.activeType = e.target.dataset.type;
+                    state.currentPage = 1;
+                    state.searchQuery = '';
+                    document.getElementById('searchInput').value = '';
+                    loadArchivedData();
+                });
+            });
+
+            document.getElementById('searchInput').addEventListener('input', (e) => {
+                state.searchQuery = e.target.value;
+                state.currentPage = 1;
+                loadArchivedData();
+            });
+        }
+
+        async function loadArchivedData() {
+            const { activeType, currentPage, searchQuery } = state;
+            try {
+                const res = await fetch(`/api/archive/${activeType}?page=${currentPage}&limit=15&search=${searchQuery}`);
+                if (!res.ok) throw new Error('فشل تحميل البيانات من الخادم');
+
+                const result = await res.json();
+                renderTable(result.data);
+                renderPagination(result);
+            } catch (error) {
+                console.error(`خطأ في تحميل أرشيف ${activeType}:`, error);
+                document.getElementById('table-container').innerHTML = `<p style="color:red; text-align:center;">حدث خطأ أثناء تحميل البيانات.</p>`;
+            }
+        }
+
+function renderTable(data) {
+    const container = document.getElementById('table-container');
+    if (data.length === 0) {
+        container.innerHTML = `<p style="text-align:center; padding: 20px;">لا توجد بيانات في هذا الأرشيف تطابق بحثك.</p>`;
+        return;
+    }
+
+    const table = document.createElement('table');
+    const thead = document.createElement('thead');
+    const tbody = document.createElement('tbody');
+    let headers = [];
+
+    switch (state.activeType) {
+        case 'patients':
+            // ✅ 1. تحديث عناوين الأعمدة لتكون أوضح
+            headers = ['الاسم', 'الرقم الطبي', 'سبب الأرشفة', 'التفاصيل / تاريخ الوفاة', 'تاريخ الأرشفة', 'إجراءات'];
+            
+            // ✅ 2. الكود الجديد الذي يعالج كل حالة على حدة
+            tbody.innerHTML = data.map(item => {
+                let detailsCellContent = '-'; // قيمة افتراضية
+
+                // الشرط: إذا كان سبب الأرشفة هو "وفاة"
+                if (item.archive_reason === 'وفاة') {
+                    // نعرض تاريخ الوفاة
+                    detailsCellContent = item.date_of_death || 'تاريخ غير مسجل';
+                } else {
+                    // لأي سبب آخر، نعرض التفاصيل
+                    detailsCellContent = item.archive_details || '-';
+                }
+
+                // بناء صف الجدول بالكامل
+                return `
+                    <tr>
+                        <td>${item.name || '-'}</td>
+                        <td>${item.medical_id || '-'}</td>
+                        <td>${item.archive_reason || '-'}</td>
+                        <td>${detailsCellContent}</td>
+                        <td>${item.archived_at ? new Date(item.archived_at).toLocaleString('ar-EG') : '-'}</td>
+                        <td class="actions-cell">
+                            <button class="actions-btn" title="استعادة المريض" onclick="confirmUnarchivePatient(${item.id}, '${item.name}')">
+                                <i data-feather="rotate-ccw"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            break;
+            
+        // باقي الحالات (الموظفين والجلسات) تبقى كما هي
+        case 'staff':
+            headers = ['الاسم', 'الرقم القومي', 'المسمى الوظيفي', 'تاريخ استلام العمل', 'الدرجة', 'تاريخ الأرشفة'];
+            tbody.innerHTML = data.map(item => `
+                <tr>
+                    <td>${item.name || '-'}</td>
+                    <td>${item.national_id || '-'}</td>
+                    <td>${item.job_title || '-'}</td>
+                    <td>${item.work_start_date || '-'}</td>
+                    <td>${item.grade || '-'}</td>
+                    <td>${item.archived_at ? new Date(item.archived_at).toLocaleString('ar-EG') : '-'}</td>
+                </tr>
+            `).join('');
+            break;
+
+        case 'sessions':
+            headers = ['اسم المريض', 'الرقم الطبي', 'تاريخ الجلسة', 'أكياس الدم', 'ملاحظات الجلسة', 'تاريخ الأرشفة'];
+            tbody.innerHTML = data.map(item => `
+                <tr>
+                    <td>${item.patient_name || 'غير معروف'}</td>
+                    <td>${item.patient_medical_id || '-'}</td>
+                    <td>${item.session_date || '-'}</td>
+                    <td>${item.blood_transfusion_bags || 0}</td>
+                    <td>${item.notes || '-'}</td>
+                    <td>${item.archived_at ? new Date(item.archived_at).toLocaleString('ar-EG') : '-'}</td>
+                </tr>
+            `).join('');
+            break;
+    }
+
+    thead.innerHTML = `<tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr>`;
+    table.appendChild(thead);
+    table.appendChild(tbody);
+    container.innerHTML = '';
+    container.appendChild(table);
+    feather.replace();
+}
+ function renderTable(data) {
+    const container = document.getElementById('table-container');
+    if (data.length === 0) {
+        container.innerHTML = `<p style="text-align:center; padding: 20px;">لا توجد بيانات في هذا الأرشيف تطابق بحثك.</p>`;
+        return;
+    }
+
+    const table = document.createElement('table');
+    const thead = document.createElement('thead');
+    const tbody = document.createElement('tbody');
+    let headers = [];
+
+    switch (state.activeType) {
+        case 'patients':
+            // ✅ 1. إضافة "تاريخ الوفاة" إلى قائمة الأعمدة
+            headers = ['الاسم', 'الرقم الطبي', 'الرقم القومي', 'سبب الأرشفة', 'تفاصيل السبب', 'تاريخ الوفاة', 'تاريخ الأرشفة', 'إجراءات'];
+            
+            tbody.innerHTML = data.map(item => `
+                <tr>
+                    <td>${item.name || '-'}</td>
+                    <td>${item.medical_id || '-'}</td>
+                    <td>${item.national_id || '-'}</td>
+                    <td>${item.archive_reason || '-'}</td>
+                    <td>${item.archive_details || '-'}</td>
+                    
+                    <td>${item.date_of_death || '-'}</td>
+                    
+                    <td>${item.archived_at ? new Date(item.archived_at).toLocaleString('ar-EG') : '-'}</td>
+                    <td class="actions-cell">
+                        <button class="actions-btn" title="استعادة المريض" onclick="confirmUnarchivePatient(${item.id}, '${item.name}')">
+                            <i data-feather="rotate-ccw"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+            break;
+            
+        case 'staff':
+            headers = ['الاسم', 'الرقم القومي', 'المسمى الوظيفي', 'تاريخ استلام العمل', 'الدرجة', 'تاريخ الأرشفة'];
+            tbody.innerHTML = data.map(item => `
+                <tr>
+                    <td>${item.name || '-'}</td>
+                    <td>${item.national_id || '-'}</td>
+                    <td>${item.job_title || '-'}</td>
+                    <td>${item.work_start_date || '-'}</td>
+                    <td>${item.grade || '-'}</td>
+                    <td>${item.archived_at ? new Date(item.archived_at).toLocaleString('ar-EG') : '-'}</td>
+                </tr>
+            `).join('');
+            break;
+
+        case 'sessions':
+            headers = ['اسم المريض', 'الرقم الطبي', 'تاريخ الجلسة', 'أكياس الدم', 'ملاحظات الجلسة', 'تاريخ الأرشفة'];
+            tbody.innerHTML = data.map(item => `
+                <tr>
+                    <td>${item.patient_name || 'غير معروف'}</td>
+                    <td>${item.patient_medical_id || '-'}</td>
+                    <td>${item.session_date || '-'}</td>
+                    <td>${item.blood_transfusion_bags || 0}</td>
+                    <td>${item.notes || '-'}</td>
+                    <td>${item.archived_at ? new Date(item.archived_at).toLocaleString('ar-EG') : '-'}</td>
+                </tr>
+            `).join('');
+            break;
+    }
+
+    thead.innerHTML = `<tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr>`;
+    table.appendChild(thead);
+    table.appendChild(tbody);
+    container.innerHTML = '';
+    container.appendChild(table);
+    feather.replace();
+}
+
+
+        function renderPagination({ total, page, totalPages }) {
+            const controls = document.getElementById('pagination-controls');
+            if (totalPages <= 1) {
+                controls.innerHTML = '';
+                return;
+            }
+            controls.innerHTML = `
+                <button onclick="changePage(${page - 1})" ${page <= 1 ? 'disabled' : ''}>السابق</button>
+                <span>صفحة ${page} من ${totalPages}</span>
+                <button onclick="changePage(${page + 1})" ${page >= totalPages ? 'disabled' : ''}>التالي</button>
+            `;
+            // جعل الدالة متاحة بشكل عام
+            window.changePage = (newPage) => {
+                state.currentPage = newPage;
+                loadArchivedData();
+            };
+        }
+        
+        // جعل loadArchivedData متاحة عالميا ليتم استدعاؤها من confirmUnarchivePatient
+        window.loadArchivedData = loadArchivedData;
+
+    }); // نهاية DOMContentLoaded
+</script>
+
+</body>
+</html>

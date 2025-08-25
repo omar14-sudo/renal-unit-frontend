@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>طباعة الفواتير المجمعة</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="vendor/feather.min.js"></script>
+    <style>
+        .page-container { max-width: 800px; margin: 40px auto; padding: 30px; background-color: var(--card-bg); border-radius: var(--border-radius); box-shadow: var(--shadow); text-align: center; }
+        .page-container h1 { margin-top: 0; }
+        .controls { display: flex; justify-content: center; align-items: center; gap: 15px; margin-top: 20px; }
+        .controls input[type="month"] { padding: 10px; font-size: 16px; border: 1px solid var(--border-color); border-radius: 8px; }
+        
+        /* === START: تنسيقات الفاتورة (تبقى كما هي) === */
+        .invoice-box { width: 210mm; padding: 1.5cm; border: 1px solid #eee; background: white; box-sizing: border-box; color: #000; }
+        .invoice-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #000; padding-bottom: 15px; margin-bottom: 20px; }
+        .header-right { text-align: right; } .header-center { text-align: center; flex-grow: 1; } .header-left { text-align: left; }
+        .header-right h3 { margin: 0; font-size: 18px; } .header-right h4 { margin: 5px 0; font-size: 16px; font-weight: normal; }
+        .header-center h2 { font-size: 28px; margin: 0; font-weight: bold; } .header-left img { max-width: 80px; }
+        .invoice-details { text-align: right; font-size: 14px; margin-top: 20px; border-bottom: 1px solid #eee; padding-bottom: 15px; overflow: hidden; }
+        .patient-details { margin-top: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .items-table { width: 100%; border-collapse: collapse; margin-top: 30px; }
+        .items-table thead th { background-color: #f2f2f2; border: 1px solid #000; padding: 8px; }
+        .items-table tbody td { border: 1px solid #000; padding: 8px; text-align: center; }
+        .items-table tbody td:nth-child(2) { text-align: right; }
+        .summary-section { margin-top: 30px; width: 50%; margin-right: auto; }
+        .summary-table { width: 100%; } .summary-table td { padding: 8px; border: 1px solid #000; }
+        .summary-table td:first-child { font-weight: bold; background-color: #f2f2f2; }
+        .signature-section { margin-top: 60px; display: flex; justify-content: space-around; text-align: center; }
+        .invoice-page { page-break-after: always; } 
+        .invoice-page:last-child { page-break-after: auto; }
+        /* === END: تنسيقات الفاتورة === */
+
+        /* === START: كود CSS الجديد الخاص بالطباعة === */
+        @media print {
+            /* إخفاء كل شيء في الصفحة بشكل افتراضي عند الطباعة */
+            body > *:not(#print-area) {
+                display: none !important;
+            }
+
+            /* إظهار منطقة الطباعة فقط ومحتوياتها */
+            #print-area {
+                display: block !important;
+                position: absolute;
+                top: 0;
+                left: 0;
+                width: 100%;
+            }
+        }
+        /* === END: كود CSS الجديد الخاص بالطباعة === */
+    </style>
+</head>
+<body>
+    <header class="main-header" id="header-placeholder"></header>
+    <main class="main-content">
+        <div class="page-container">
+            <h1>طباعة الفواتير المجمعة</h1>
+            <p class="text-muted">اختر الشهر المطلوب، ثم اضغط على زر الطباعة لفتح نافذة الطباعة.</p>
+            <div class="controls">
+                <input type="month" id="invoiceMonth">
+                <button id="print-btn" class="btn btn-primary"><i data-feather="printer"></i> طباعة الفواتير</button>
+            </div>
+        </div>
+    </main>
+
+    <div id="print-area" style="display: none;"></div>
+    <footer class="main-footer" id="footer-placeholder"></footer>
+    <div id="toast" class="toast"></div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        Promise.all([
+            fetch('includes/header.html').then(res => res.text()),
+            fetch('includes/footer.html').then(res => res.text())
+        ]).then(([headerHtml, footerHtml]) => {
+            document.getElementById('header-placeholder').innerHTML = headerHtml;
+            document.getElementById('footer-placeholder').innerHTML = footerHtml;
+            feather.replace();
+        });
+
+        const monthInput = document.getElementById('invoiceMonth');
+        monthInput.value = new Date().toISOString().slice(0, 7);
+        
+        document.getElementById('print-btn').addEventListener('click', prepareAndPrint); // تم تغيير اسم الدالة والزر
+    });
+
+    // =================================================================
+    // ||    *** START: الدالة الجديدة والمعدلة للطباعة المباشرة *** ||
+    // =================================================================
+    async function prepareAndPrint() {
+        const month = document.getElementById('invoiceMonth').value;
+        if (!month) {
+            showToast('الرجاء اختيار الشهر أولاً.', true);
+            return;
+        }
+
+        const printBtn = document.getElementById('print-btn');
+        printBtn.disabled = true;
+        printBtn.innerHTML = '<i data-feather="loader" class="spin"></i> جاري تجهيز الطباعة...';
+        feather.replace();
+
+        try {
+            // 1. جلب بيانات الفواتير من الخادم
+            const res = await fetch(`/api/billing/bulk-invoice-data/${month}`);
+            const allInvoicesData = await res.json();
+
+            if (allInvoicesData.length === 0) {
+                showToast('لا توجد فواتير لطباعتها في هذا الشهر.', true);
+                resetButton();
+                return;
+            }
+            
+            // 2. بناء كل الفواتير في كود HTML واحد
+           // لاحظ إضافة index + 1
+			const allInvoicesHtml = allInvoicesData.map((invoiceData, index) => getInvoiceHtml(invoiceData, index + 1)).join('');
+            
+            // 3. وضع كود الفواتير في المنطقة المخفية المخصصة للطباعة
+            const printArea = document.getElementById('print-area');
+            printArea.innerHTML = allInvoicesHtml;
+            
+            // 4. استدعاء أمر الطباعة في المتصفح
+            window.print();
+
+        } catch(err) {
+            console.error('Error preparing for print:', err);
+            showToast(`حدث خطأ: ${err.message}`, true);
+        } finally {
+            // 5. إعادة الزر لوضعه الطبيعي بعد انتهاء عملية الطباعة
+            resetButton();
+        }
+    }
+    
+    function resetButton() {
+        const printBtn = document.getElementById('print-btn');
+        printBtn.disabled = false;
+        printBtn.innerHTML = '<i data-feather="printer"></i> طباعة الفواتير';
+        feather.replace();
+    }
+    // =================================================================
+    // ||     *** END: الدالة الجديدة والمعدلة للطباعة المباشرة *** ||
+    // =================================================================
+
+
+function getInvoiceHtml(data, sequenceNumber) {
+    // استخراج البيانات الجديدة من الواجهة الخلفية
+    const { patient, billingMonth, prices, session_count, total_bags, total_sessions_price, total_blood_price, grand_total, first_session_date, last_session_date } = data;
+    
+    // إنشاء رقم مطالبة فريد ومفهوم
+    const claimNumber = `${billingMonth.replace('-', '')}-${sequenceNumber}`;
+
+    return `
+        <div class="invoice-box invoice-page">
+            <header class="invoice-header">
+                <div class="header-right"><h3>الهيئة العامة للرعاية الصحية</h3><h4>فرع الأقصر</h4></div>
+                <div class="header-center"><h2>فاتورة</h2></div>
+                <div class="header-left"><img src="images/logo.png" alt="شعار الهيئة"></div>
+            </header>
+            <section class="invoice-details">
+                <p style="float: left;"><strong>فترة المطالبة:</strong> من ${first_session_date} إلى${last_session_date} </p>
+                <p><strong>رقم المطالبة:</strong> ${claimNumber}</p>
+            </section>
+            <section class="patient-details">
+                <div><strong>اسم المريض:</strong> ${patient.name}</div>
+                <div><strong>الرقم الطبي:</strong> ${patient.medical_id}</div>
+                <div><strong>الرقم القومي:</strong> ${patient.national_id || '-'}</div>
+                <div><strong>الوحدة التابع لها:</strong> ${patient.referral_place || '-'}</div>
+            </section>
+            <table class="items-table">
+                <thead><tr><th>م</th><th>البيان</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th></tr></thead>
+                <tbody>
+                    <tr><td>1</td><td>جلسة غسيل كلوي</td><td>${session_count}</td><td>${prices.price_per_session.toFixed(2)}</td><td>${total_sessions_price.toFixed(2)}</td></tr>
+                    <tr><td>2</td><td>كيس دم</td><td>${total_bags}</td><td>${prices.price_per_blood_bag.toFixed(2)}</td><td>${total_blood_price.toFixed(2)}</td></tr>
+                </tbody>
+            </table>
+            <section class="summary-section">
+                <table class="summary-table">
+                    <tbody>
+                        <tr><td>الإجمالي</td><td>${grand_total.toFixed(2)} جنيه</td></tr>
+                        <tr><td>نسبة تحمل المريض (0%)</td><td>0.00 جنيه</td></tr>
+                        <tr><td>صافي المطالبة</td><td>${grand_total.toFixed(2)} جنيه</td></tr>
+                    </tbody>
+                </table>
+            </section>
+            <section class="signature-section">
+                <div><p><strong>المختص</strong></p><p>..................</p></div>
+                <div><p><strong>حسابات المرضى</strong></p><p>..................</p></div>
+                <div><p><strong>يعتمد مدير عام المستشفى</strong></p><p>..................</p></div>
+            </section>
+        </div>`;
+}
+    function showToast(message, isError = false) {
+        const toastDiv = document.getElementById("toast");
+        toastDiv.textContent = message;
+        toastDiv.className = "toast show";
+        if (isError) toastDiv.style.backgroundColor = 'var(--danger-color)'; 
+        else toastDiv.style.backgroundColor = 'var(--success-color)';
+        setTimeout(() => { toastDiv.className = toastDiv.className.replace("show", ""); }, 4000);
+    }
+</script>
+
+</body>
+</html>

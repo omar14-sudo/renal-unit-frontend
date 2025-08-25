@@ -1,0 +1,1604 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>إدارة المرضى</title>
+    <script src="vendor/feather.min.js"></script>
+    <link rel="stylesheet" href="css/style.css">
+	<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+	<script src="/js/auth.js"></script>
+    <script src="/js/main.js"></script>
+
+    
+    <style>
+        /* CSS styles remain the same... */
+        /* تأكد أن كل الأنماط الضرورية موجودة من آخر تحديثاتك */
+        
+		.page-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:25px;padding-bottom:20px;border-bottom:1px solid var(--border-color)}.page-header h1{font-size:26px;margin:0;color:var(--text-color)}.header-actions .btn{margin-right:10px}.header-actions .btn:last-child{margin-right:0}.filter-bar{background-color:var(--card-bg);border-radius:var(--border-radius);padding:20px;margin-bottom:25px;box-shadow:var(--shadow);display:flex;flex-wrap:wrap;gap:15px;align-items:center}.filter-bar input,.filter-bar select{flex:1;min-width:180px;padding:10px 15px;border:1px solid var(--border-color);border-radius:var(--border-radius-small);font-family:'Tajawal',sans-serif;font-size:15px;color:var(--text-color);background-color:var(--bg-color)}.filter-bar input:focus,.filter-bar select:focus{border-color:var(--primary-color);outline:none;box-shadow:0 0 0 3px var(--primary-light)}.table-container{overflow-x:auto;background-color:var(--card-bg);border-radius:var(--border-radius);box-shadow:var(--shadow);margin-bottom:25px}table{width:100%;border-collapse:collapse;font-size:15px;white-space:nowrap}table td,table th{padding:15px 20px;text-align:right;border-bottom:1px solid var(--border-color)}table th{background-color:var(--primary-light);color:var(--primary-color);font-weight:700;text-transform:uppercase}table tbody tr:hover{background-color:var(--bg-color)}table tbody tr:last-child td{border-bottom:none}.status-badge{display:inline-block;padding:5px 12px;border-radius:50px;font-size:13px;font-weight:700;text-align:center;color:#fff}.status-active{background-color:var(--success-color)}.status-expiring{background-color:var(--warning-color)}.status-expired{background-color:var(--danger-color)}.actions-cell{width:1%;text-align:center}.actions-container{display:flex;gap:5px;justify-content:center}.actions-btn{background:none;border:1px solid var(--border-color);border-radius:var(--border-radius-small);padding:8px 10px;cursor:pointer;transition:all .2s ease;color:var(--text-muted);display:inline-flex;align-items:center;justify-content:center}.actions-btn:hover{background-color:var(--primary-light);color:var(--primary-color);border-color:var(--primary-color)}.actions-btn i{width:18px;height:18px;stroke-width:2}.pagination{display:flex;justify-content:center;align-items:center;gap:15px;margin-top:25px;padding:15px 20px;background-color:var(--card-bg);border-radius:var(--border-radius);box-shadow:var(--shadow)}.pagination button{background-color:var(--primary-color);color:#fff;border:none;border-radius:var(--border-radius-small);padding:10px 20px;cursor:pointer;font-family:'Tajawal',sans-serif;font-size:16px;transition:background-color .2s ease}.pagination button:disabled{background-color:var(--border-color);cursor:not-allowed;color:var(--text-muted)}.pagination button:hover:not(:disabled){background-color:var(--primary-dark)}.pagination span{font-weight:700;color:var(--text-color)}.modal-content{background-color:var(--card-bg);margin:auto;padding:30px;border-radius:var(--border-radius);box-shadow:var(--shadow);width:100%;max-width:700px;animation:slideIn .3s ease-out forwards;position:relative;border:1px solid var(--border-color)}.modal-header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border-color);padding-bottom:15px;margin-bottom:25px}.modal-header h2{margin:0;font-size:22px;color:var(--primary-color);display:flex;align-items:center;gap:10px}.modal-header h2 i{stroke-width:2.5}.close-btn{color:var(--text-muted);font-size:30px;font-weight:700;cursor:pointer;background:none;border:none;padding:0;transition:color .2s ease}.close-btn:focus,.close-btn:hover{color:var(--danger-color)}.form-section{border:1px solid var(--border-color);border-radius:var(--border-radius-small);padding:20px;margin-bottom:25px;background-color:var(--bg-color)}.form-section h3{margin-top:0;margin-bottom:20px;color:var(--primary-color);font-size:18px;padding-bottom:10px;border-bottom:1px solid var(--border-color)}.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px}.form-group{display:flex;flex-direction:column}.form-group label{margin-bottom:8px;font-weight:500;color:var(--text-color);font-size:14px}.form-group input,.form-group select,.form-group textarea{padding:10px 12px;border:1px solid var(--border-color);border-radius:var(--border-radius-small);font-family:'Tajawal',sans-serif;font-size:15px;color:var(--text-color);background-color:var(--card-bg);transition:border-color .2s ease,box-shadow .2s ease;box-sizing:border-box}.form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:var(--primary-color);outline:none;box-shadow:0 0 0 3px var(--primary-light)}.form-group .error-message{color:var(--danger-color);font-size:13px;margin-top:5px;display:none}.form-group.has-error input,.form-group.has-error select,.form-group.has-error textarea{border-color:var(--danger-color)}.form-group.full-width{grid-column:1/-1}.modal .btn-primary,.modal .btn-submit,.modal .btn-warning{padding:12px 25px;font-size:16px;font-weight:700;border-radius:var(--border-radius-small);cursor:pointer;transition:background-color .2s ease,transform .2s ease}.modal .btn-submit{background-color:var(--success-color);color:#fff;border:none}.modal .btn-submit:hover{background-color:#157347;transform:translateY(-2px)}.modal .btn-warning{background-color:var(--warning-color);color:#fff;border:none}.modal .btn-warning:hover{background-color:#ffb300;transform:translateY(-2px)}.modal .btn-primary{background-color:var(--primary-color);color:#fff;border:none}.modal .btn-primary:hover{background-color:var(--primary-dark);transform:translateY(-2px)}.toast{visibility:hidden;min-width:250px;background-color:#333;color:#fff;text-align:center;border-radius:8px;padding:16px;position:fixed;z-index:1001;right:20px;bottom:20px;font-size:16px;box-shadow:0 6px 20px rgba(0,0,0,.2);opacity:0;transition:opacity .3s,visibility .3s}.toast.show{visibility:visible;opacity:1}@keyframes fadeIn{from{opacity:0}to{opacity:1}}@keyframes slideIn{from{transform:translateY(-50px);opacity:0}to{transform:translateY(0);opacity:1}}.patient-info-display{background-color:var(--primary-light);border:1px solid var(--primary-color);padding:15px 20px;border-radius:var(--border-radius-small);margin-bottom:25px;color:var(--primary-color);font-weight:500;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}.patient-info-display h4{margin:0;font-size:20px;color:var(--primary-color);flex-basis:100%}.patient-info-display p{margin:0;font-size:16px;color:var(--primary-dark);flex-grow:1}.sessions-list-container{max-height:350px;overflow-y:auto;border:1px solid var(--border-color);border-radius:var(--border-radius-small);padding:10px;margin-bottom:25px;background-color:var(--bg-color)}.sessions-list-container label{display:flex;align-items:center;padding:12px 15px;border:1px solid var(--border-color);border-radius:var(--border-radius-small);margin-bottom:8px;cursor:pointer;transition:all .2s ease;background-color:var(--card-bg);position:relative}.sessions-list-container label:hover{border-color:var(--primary-color);background-color:var(--primary-light);box-shadow:var(--shadow)}.sessions-list-container input[type=radio]{-webkit-appearance:none;-moz-appearance:none;appearance:none;width:20px;height:20px;border:2px solid var(--border-color);border-radius:50%;margin-left:15px;position:relative;outline:none;cursor:pointer;flex-shrink:0}.sessions-list-container input[type=radio]:checked{border-color:var(--primary-color);background-color:var(--primary-color)}.sessions-list-container input[type=radio]:checked:after{content:'';width:10px;height:10px;background-color:#fff;border-radius:50%;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:block}.sessions-list-container input[type=radio]:checked+span{font-weight:700;color:var(--primary-color)}.sessions-list-container p.no-sessions{text-align:center;color:var(--text-muted);padding:20px}@media (max-width:768px){.filter-bar{flex-direction:column;align-items:stretch}.filter-bar input,.filter-bar select{width:100%}.page-header{flex-direction:column;align-items:flex-start;gap:15px}.header-actions{width:100%;display:flex;flex-direction:column;gap:10px}.header-actions .btn{width:100%;margin-right:0}.modal-content{padding:15px;max-width:95%}.form-grid{grid-template-columns:1fr}}
+        .actions-container {
+            position: relative; /* مهم لجعل القائمة المنسدلة تظهر بشكل صحيح */
+        }
+        .dropdown-content {
+            display: none;
+            position: absolute;
+            background-color: #f9f9f9;
+            min-width: 180px;
+            box-shadow: 0px 8px 16px 0px rgba(0,0,0,0.2);
+            z-index: 10;
+            border-radius: var(--border-radius-small);
+            border: 1px solid var(--border-color);
+            
+            /* ✅ التعديل الأساسي: جعلها تفتح للأسفل بشكل افتراضي */
+            top: 100%; /* اجعلها تبدأ بعد الزر مباشرة */
+            left: 50%;
+            transform: translateX(-50%);
+            margin-top: 5px; /* هامش صغير للأسفل */
+        }
+
+        /* ✅ فئة جديدة: يتم إضافتها بـ JavaScript لقلب اتجاه القائمة عند الحاجة */
+        .dropdown-content.opens-up {
+            top: auto; /* إلغاء التموضع العلوي */
+            bottom: 100%; /* التموضع أسفل الزر (أي تظهر للأعلى) */
+            margin-top: 0;
+            margin-bottom: 5px;
+        }
+
+        .dropdown-content button {
+            color: var(--text-color);
+            padding: 12px 16px;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            text-align: right;
+            background: none;
+            border: none;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .dropdown-content button:last-child { border-bottom: none; }
+        .dropdown-content button:hover { background-color: #f1f1f1; }
+        .dropdown-content.show { display: block; }
+		.tabs-container {
+    margin-bottom: 20px;
+}
+
+.tabs-buttons {
+    display: flex;
+    border-bottom: 1px solid var(--border-color);
+    margin-bottom: 15px;
+}
+
+.tab-btn {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    background: var(--card-bg);
+    cursor: pointer;
+    font-weight: bold;
+    color: var(--text-color);
+    border-bottom: 2px solid transparent;
+    transition: all 0.3s ease;
+}
+
+.tab-btn.active {
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+    background-color: var(--primary-light);
+}
+
+.tab-content {
+    display: block;
+}
+
+.tab-content.hidden {
+    display: none;
+}
+
+	</style>
+</head>
+<body>
+     <header class="main-header" id="header-placeholder"></header>
+    <main class="main-content">
+        <div class="container">
+            <div class="page-header">
+                <h1>إدارة المرضى</h1>
+                <div class="header-actions">
+				<a href="/api/patients/export/all" class="btn" style="background-color: #1a73e8; color: white;" download><i data-feather="download"></i> تصدير الكل (Excel)</a>
+                    <button class="btn btn-secondary" onclick="openImportModal()"><i data-feather="upload"></i> استيراد</button>
+					<button class="btn btn-success" onclick="openExportInvoicesModal()"><i data-feather="file-text"></i> تصدير الفواتير</button>
+                    <button class="btn btn-primary" onclick="openAddModal()"><i data-feather="plus"></i> إضافة مريض</button>
+                </div>
+            </div>
+            <div class="filter-bar">
+                <input type="text" id="searchInput" placeholder="ابحث بالاسم، الرقم الطبي أو القومي...">
+                <input type="text" id="referralPlaceFilter" placeholder="فلترة بمكان الإحالة...">
+                <select id="statusFilter"><option value="">كل الحالات</option><option value="active">نشط</option><option value="expiring">قارب على الانتهاء</option><option value="expired">منتهي</option></select>
+                <select id="unitFilter">
+    <option value="">كل الوحدات</option>
+    <option value="مستشفى طيبة">مستشفى طيبة</option>
+    <option value="وحدة الكلى القديمة">وحدة الكلى القديمة</option>
+    <option value="وحدة كلى الكيمان">وحدة كلى الكيمان</option>
+</select>
+				<select id="dayFilter">
+                    <option value="">كل الأيام</option>
+                    <option value="Sat">السبت</option>
+                    <option value="Sun">الأحد</option>
+                    <option value="Mon">الاثنين</option>
+                    <option value="Tue">الثلاثاء</option>
+                    <option value="Wed">الأربعاء</option>
+                    <option value="Thu">الخميس</option>
+                </select>
+                </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>الاسم</th>
+							<th>العمر</th>
+                            <th>الرقم الطبي</th>
+                            <th>أيام الغسيل</th> <th>حالة الفيروسات</th>
+                            <th>فصيلة الدم</th>
+                            <th>رقم الهاتف</th>
+                            <th>تاريخ الإضافة</th>
+                            <th>نهاية الإحالة</th>
+                            <th>الحالة</th>
+                            <th class="actions-cell">إجراءات</th>
+                        </tr>
+                    </thead>
+                    <tbody id="patientsBody"></tbody>
+                </table>
+            </div>
+            <div class="pagination" id="pagination-controls"></div>
+        </div>
+		
+    <div id="archiveReasonModal" class="modal">
+    <div class="modal-content" style="max-width: 500px;">
+        <div class="modal-header">
+            <h2 id="archiveModalTitle"><i data-feather="archive"></i> أرشفة المريض</h2>
+            <button class="close-btn" onclick="closeModal('archiveReasonModal')">&times;</button>
+        </div>
+        <form id="archiveReasonForm">
+            <input type="hidden" id="archive_patient_id">
+            <input type="hidden" id="archive_patient_name">
+            <p style="margin-bottom: 20px; color: var(--text-muted);">
+                يرجى تحديد سبب أرشفة المريض: <strong id="patientNameToArchive"></strong>
+            </p>
+            <div class="form-group">
+                <label for="archive_reason_select">سبب الأرشفة*</label>
+                <select id="archive_reason_select" required>
+                    <option value="">اختر السبب...</option>
+                    <option value="تحويل لجهة خارجية أخرى">تحويل لجهة خارجية أخرى</option>
+                    <option value="وفاة">وفاة</option>
+                    <option value="تحسن">تحسن</option>
+                    <option value="زرع كلى">زرع كلى</option>
+                    <option value="أخرى">أخرى (اذكر السبب)</option>
+                </select>
+            </div>
+            
+            <div class="form-group" id="date_of_death_group" style="display: none;">
+                <label for="date_of_death_input">تاريخ الوفاة*</label>
+                <input type="date" id="date_of_death_input" class="form-control">
+            </div>
+            <div class="form-group" id="archive_details_group" style="display: none;">
+                <label for="archive_details_text">تفاصيل إضافية</label>
+                <textarea id="archive_details_text" rows="3" placeholder="اذكر اسم الجهة الخارجية، تفاصيل الوفاة، إلخ..."></textarea>
+            </div>
+            <button type="submit" class="btn btn-danger" style="width:100%; margin-top:20px;">تأكيد الأرشفة</button>
+        </form>
+    </div>
+</div>
+</div>
+    </main>
+    <footer class="main-footer" id="footer-placeholder"></footer>
+    
+    <div id="main-modal" class="modal"></div>
+    <div id="archiveReasonModal" class="modal"></div>
+	<div id="toast" class="toast"></div>
+
+
+<script>
+ checkAuth(); 
+    let currentPage = 1;
+    const modal = document.getElementById('main-modal');
+	let labChartInstance = null; // ✅ أضف هذا السطر في بداية السكربت
+
+    // const toast = document.getElementById("toast"); // لم نعد نحتاج هذا لأن showToast ستجلبها عالمياً
+
+function showToast(message, isError = false) {
+        const toastDiv = document.getElementById("toast");
+        toastDiv.textContent = message;
+        toastDiv.style.backgroundColor = isError ? "var(--danger-color)" : "var(--success-color)";
+        toastDiv.classList.add('show');
+        setTimeout(() => { toastDiv.classList.remove('show'); }, 3000);
+    }
+	function formatBloodType(bloodType) {
+    if (!bloodType) return '-';
+    // إذا كانت الفصيلة تحتوي على "+" أو "-" في النهاية
+    if (bloodType.endsWith('+')) {
+        return '+' + bloodType.slice(0, -1); // انقل الإشارة للأمام (مثال: O+ تصبح +O)
+    } else if (bloodType.endsWith('-')) {
+        return '-' + bloodType.slice(0, -1); // انقل الإشارة للأمام (مثال: A- تصبح -A)
+    }
+    return bloodType; // لا تغيير إذا لم تكن تحتوي على إشارة في النهاية
+}
+
+
+
+      function updatePagination(totalPages, page) {
+        const controls = document.getElementById('pagination-controls');
+        controls.innerHTML = `
+            <button onclick="changePage(${page - 1})" ${page <= 1 ? 'disabled' : ''}>السابق</button>
+            <span>صفحة ${page} من ${totalPages || 1}</span>
+            <button onclick="changePage(${page + 1})" ${page >= totalPages ? 'disabled' : ''}>التالي</button>
+        `;
+    }
+
+    function changePage(newPage) {
+        currentPage = newPage;
+        loadPatients();
+    }
+
+ function closeModal(modalId) {
+        const specificModal = document.getElementById(modalId || 'main-modal');
+        if (specificModal) {
+            specificModal.classList.remove('show');
+            // فقط المودال الرئيسي هو الذي يتم تفريغ محتواه لأنه ديناميكي
+            if (modalId === 'main-modal') {
+                specificModal.innerHTML = '';
+            }
+        }
+    }
+
+    function openModal(modalId) {
+        const targetModal = document.getElementById(modalId);
+        if (targetModal) targetModal.classList.add('show');
+    }
+
+
+    // =======================================================
+    // ||  *** START: FINAL CORRECTED validateForm FUNCTION *** ||
+    // =======================================================
+    function validateForm(formId) {
+        const form = document.getElementById(formId);
+        let isValid = true;
+        
+        form.querySelectorAll('input[required], select[required], textarea[required]').forEach(input => {
+            const formGroup = input.closest('.form-group');
+            if (!formGroup) return; 
+            const errorMessage = formGroup.querySelector('.error-message');
+
+            if (input.value.trim() === '') {
+                formGroup.classList.add('has-error');
+                if (errorMessage) {
+                    errorMessage.style.display = 'block';
+                }
+                isValid = false;
+            } else {
+                formGroup.classList.remove('has-error');
+                if (errorMessage) {
+                    errorMessage.style.display = 'none';
+                }
+            }
+        });
+
+        const nationalIdInput = form.querySelector('[id$="_national_id"]');
+        if (nationalIdInput) {
+            const nationalID = nationalIdInput.value.trim();
+            const formGroup = nationalIdInput.closest('.form-group');
+            const errorMessage = formGroup.querySelector('.error-message');
+            
+            if (nationalID !== '' && !/^\d{14}$/.test(nationalID)) {
+                formGroup.classList.add('has-error');
+                if (errorMessage) {
+                    errorMessage.textContent = 'الرقم القومي يجب أن يتكون من 14 رقماً.';
+                    errorMessage.style.display = 'block';
+                }
+                isValid = false;
+            } else if (nationalIdInput.hasAttribute('required') && nationalID === '') {
+                 formGroup.classList.add('has-error');
+                 if (errorMessage) {
+                    errorMessage.textContent = 'الرقم القومي مطلوب.';
+                    errorMessage.style.display = 'block';
+                 }
+                 isValid = false;
+            } else {
+                formGroup.classList.remove('has-error');
+                if (errorMessage) {
+                    errorMessage.style.display = 'none';
+                }
+            }
+        }
+        
+        return isValid;
+    }
+    // =======================================================
+    // ||   *** END: FINAL CORRECTED validateForm FUNCTION *** ||
+    // =======================================================
+
+    function extractDataFromNationalID(nationalID) {
+        if (typeof nationalID !== 'string' || !/^\d{14}$/.test(nationalID)) {
+            return null;
+        }
+        const centuryDigit = parseInt(nationalID.charAt(0));
+        const yearPrefix = (centuryDigit === 2) ? '19' : (centuryDigit === 3) ? '20' : null;
+        if (!yearPrefix) return null;
+        const year = parseInt(yearPrefix + nationalID.substring(1, 3));
+        const month = parseInt(nationalID.substring(3, 5));
+        const day = parseInt(nationalID.substring(5, 7));
+        if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+        const dob = new Date(year, month - 1, day);
+        if (dob.getFullYear() !== year || dob.getMonth() !== month - 1 || dob.getDate() !== day) return null;
+        const genderDigit = parseInt(nationalID.charAt(12));
+        const gender = (genderDigit % 2 === 0) ? 'أنثى' : 'ذكر';
+        return { dob: dob.toISOString().split('T')[0], gender: gender };
+    }
+
+    function handleNationalIdInput(event) {
+        const nationalID = event.target.value.trim();
+        const form = event.target.closest('form');
+        const dobInput = form.querySelector('[id$="_dob"]');
+        const genderInput = form.querySelector('[id$="_gender"]');
+        const errorMessageDiv = event.target.closest('.form-group').querySelector('.error-message');
+
+        if (nationalID.length === 14) {
+            const result = extractDataFromNationalID(nationalID);
+            if (result) {
+                dobInput.value = result.dob;
+                genderInput.value = result.gender;
+                event.target.closest('.form-group').classList.remove('has-error');
+                if (errorMessageDiv) errorMessageDiv.style.display = 'none';
+            } else {
+                dobInput.value = '';
+                genderInput.value = '';
+                event.target.closest('.form-group').classList.add('has-error');
+                if (errorMessageDiv) {
+                    errorMessageDiv.textContent = 'صيغة الرقم القومي غير صحيحة أو التاريخ غير صالح.';
+                    errorMessageDiv.style.display = 'block';
+                }
+            }
+        } else if (nationalID.length > 0) {
+            dobInput.value = '';
+            genderInput.value = '';
+            event.target.closest('.form-group').classList.add('has-error');
+            if (errorMessageDiv) {
+                errorMessageDiv.textContent = 'الرقم القومي يجب أن يتكون من 14 رقماً.';
+                errorMessageDiv.style.display = 'block';
+            }
+        } else {
+             dobInput.value = '';
+             genderInput.value = '';
+             event.target.closest('.form-group').classList.remove('has-error');
+             if (errorMessageDiv) errorMessageDiv.style.display = 'none';
+        }
+    }
+	async function loadPatients() {
+    const search = document.getElementById('searchInput').value;
+    const referral_place = document.getElementById('referralPlaceFilter').value;
+    const status = document.getElementById('statusFilter').value;
+    const dialysisDay = document.getElementById('dayFilter').value;
+    const dialysisUnit = document.getElementById('unitFilter').value; 
+    
+    try {
+        const res = await fetch(`/api/patients?page=${currentPage}&limit=15&search=${search}&referral_place=${referral_place}&status=${status}&dialysis_day=${dialysisDay}&dialysis_unit=${dialysisUnit}`);
+        const result = await res.json();
+        const { data, total, totalPages } = result;
+        const tbody = document.getElementById('patientsBody');
+        tbody.innerHTML = '';
+
+        const totalColspan = 10; 
+
+        if (data.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="${totalColspan}" style="text-align: center; padding: 20px;">لا توجد بيانات تطابق البحث.</td></tr>`;
+            updatePagination(0, 1);
+            return;
+        }
+
+        const today = new Date();
+        today.setHours(0,0,0,0);
+        const thirtyDaysFromNow = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
+
+        data.forEach(patient => {
+            let statusClass = 'status-active';
+            let statusText = 'نشط';
+            if (patient.referral_expiry) {
+                const expiryDate = new Date(patient.referral_expiry);
+                if (expiryDate < today) { statusClass = 'status-expired'; statusText = 'منتهي'; } 
+                else if (expiryDate <= thirtyDaysFromNow) { statusClass = 'status-expiring'; statusText = 'قارب على الانتهاء'; }
+            }
+
+            const row = document.createElement('tr');
+            
+            row.innerHTML = `
+                <td>${patient.name}</td>
+				<td>${patient.age ?? '-'}</td>
+                <td>${patient.medical_id}</td>
+                <td>${patient.dialysis_days || '-'}</td>
+                <td>${patient.virus_status || '-'}</td>
+                <td>${formatBloodType(patient.blood_type)}</td>
+                <td>${patient.phone || '-'}</td>
+                <td>${patient.added_date || '-'}</td>
+                <td>${patient.referral_expiry || '-'}</td>
+                <td><span class="status-badge ${statusClass}">${statusText}</span></td>
+                <td class="actions-cell">
+                    <div class="actions-container">
+                        <button class="actions-btn" title="تعديل البيانات" onclick='openEditModal(${JSON.stringify(patient)})'><i data-feather="edit-2"></i></button>
+                        <button class="actions-btn" title="الملف الطبي والتحاليل" onclick='openPatientProfileModal(${patient.id})'><i data-feather="file-plus"></i></button>
+                        
+                        
+                        <div class="actions-dropdown">
+                            <button class="actions-btn" title="المزيد من الإجراءات" onclick="toggleActionsDropdown(event, this)">
+                                <i data-feather="more-vertical"></i>
+                            </button>
+                            <div class="dropdown-content">
+                                <button onclick='openSessionTransfusionModal(${JSON.stringify(patient)})'><i data-feather="droplet"></i> تسجيل جلسة</button>
+                                <button onclick='openMedicalReportModal(${patient.id})'><i data-feather="file-text"></i> تقرير طبي</button>
+                                <button onclick='openPrintCardOptionsModal(${JSON.stringify(patient)})'><i data-feather="printer"></i> بيان جلسات</button>
+                                <button onclick='openInvoiceOptionsModal(${JSON.stringify(patient)})'><i data-feather="credit-card"></i> طباعة فاتورة</button>
+                                <button onclick='confirmArchivePatient(${patient.id}, "${patient.name}")'><i data-feather="archive"></i> أرشفة</button>
+								<button class="actions-btn" title="حذف المريض" style="color: var(--danger-color);" onclick='confirmDeletePatient(${patient.id}, "${patient.name}")'>
+                            <i data-feather="trash-2"></i>
+                        </button>
+                            </div>
+                        </div>
+                    </div>
+                </td>`;
+            tbody.appendChild(row);
+        });
+        feather.replace();
+        updatePagination(totalPages, currentPage);
+    } catch (err) {
+        console.error('خطأ في تحميل المرضى:', err);
+        document.getElementById('patientsBody').innerHTML = `<tr><td colspan="10" style="text-align: center; color: red;">حدث خطأ.</td></tr>`;
+        updatePagination(0, 1);
+    }
+}
+
+async function confirmDeletePatient(patientId, patientName) {
+    // استخدام نافذة تأكيد بسيطة من المتصفح
+    if (confirm(`هل أنت متأكد من حذف المريض "${patientName}"؟\nهذا الإجراء لا يمكن التراجع عنه وسيحذف جميع جلساته وبياناته بشكل نهائي.`)) {
+        try {
+            const response = await fetch(`/api/patients/${patientId}`, { 
+                method: 'DELETE' 
+            });
+            
+            const result = await response.json();
+
+            if (!response.ok) {
+                // إذا فشل الطلب، اعرض رسالة الخطأ من الخادم
+                throw new Error(result.error || 'فشل حذف المريض.');
+            }
+
+            // إذا نجح الحذف، اعرض رسالة نجاح وأعد تحميل القائمة
+            showToast('✅ تم حذف المريض بنجاح!');
+            loadPatients(); // أعد تحميل قائمة المرضى لتحديث الواجهة
+
+        } catch (error) {
+            // في حالة وجود أي خطأ آخر (مثل مشكلة في الشبكة)
+            showToast(`❌ حدث خطأ أثناء حذف المريض: ${error.message}`, true);
+        }
+    }
+}
+	
+	//جلب التحاليل للمريض 
+	  async function openPatientProfileModal(patientId) {
+        modal.innerHTML = `
+            <div class="modal-content" style="max-width: 900px;">
+                <div class="modal-header">
+                    <h2><i data-feather="file-plus"></i> الملف الطبي والتحاليل</h2>
+                    <button class="close-btn" onclick="closeModal('main-modal')">&times;</button>
+                </div>
+                <div id="patient-profile-content">
+                    <p style="text-align:center; padding: 40px;">جاري تحميل بيانات التحاليل...</p>
+                </div>
+            </div>`;
+        openModal('main-modal');
+        feather.replace();
+
+        try {
+            const res = await fetch(`/api/lab/patient/${patientId}`);
+            if (!res.ok) throw new Error('فشل تحميل التحاليل');
+            const labResults = await res.json();
+            
+            const contentDiv = document.getElementById('patient-profile-content');
+            if (labResults.length === 0) {
+                contentDiv.innerHTML = '<p style="text-align:center; padding: 40px;">لا توجد نتائج تحاليل مسجلة لهذا المريض.</p>';
+                return;
+            }
+
+            const uniqueTestNames = [...new Set(labResults.map(r => r.test_name))];
+
+            contentDiv.innerHTML = `
+                <div class="filter-bar" style="justify-content:flex-start; margin-bottom: 20px;">
+                    <label for="test-selector">عرض الرسم البياني لتحليل:</label>
+                    <select id="test-selector" class="form-control">
+                        ${uniqueTestNames.map(name => `<option value="${name}">${name}</option>`).join('')}
+                    </select>
+                </div>
+                <div class="chart-container" style="position: relative; height: 40vh; width: 100%; margin: 20px 0;">
+                    <canvas id="labTrendChart"></canvas>
+                </div>
+                <h4>سجل كل التحاليل</h4>
+                <div class="table-container" style="max-height: 300px; overflow-y: auto;">
+                    <table>
+                        <thead><tr><th>التحليل</th><th>النتيجة</th><th>الوحدة</th><th>تاريخ النتيجة</th></tr></thead>
+                        <tbody>
+                            ${labResults.map(r => `
+                                <tr>
+                                    <td>${r.test_name}</td>
+                                    <td>${r.result_value}</td>
+                                    <td>${r.unit || '-'}</td>
+                                    <td>${new Date(r.result_date).toLocaleDateString('ar-EG')}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            
+            renderLabChart(labResults, uniqueTestNames[0]);
+            
+            document.getElementById('test-selector').addEventListener('change', (e) => {
+                renderLabChart(labResults, e.target.value);
+            });
+
+        } catch(err) {
+            document.getElementById('patient-profile-content').innerHTML = `<p style="color:red; text-align:center;">${err.message}</p>`;
+        }
+    }
+
+    function renderLabChart(allResults, testName) {
+        if (labChartInstance) {
+            labChartInstance.destroy();
+        }
+
+        const filteredData = allResults.filter(r => r.test_name === testName && !isNaN(parseFloat(r.result_value)));
+        if (filteredData.length === 0) {
+            const ctx = document.getElementById('labTrendChart').getContext('2d');
+            ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+            ctx.font = "16px Tajawal";
+            ctx.textAlign = "center";
+            ctx.fillText("لا توجد بيانات رقمية لعرضها لهذا التحليل.", ctx.canvas.width / 2, 50);
+            return;
+        }
+
+        const firstResult = filteredData[0];
+
+        const ctx = document.getElementById('labTrendChart').getContext('2d');
+        labChartInstance = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: filteredData.map(r => r.result_date),
+                datasets: [{
+                    label: `${testName} (${firstResult.unit || ''})`,
+                    data: filteredData.map(r => parseFloat(r.result_value)),
+                    borderColor: 'var(--primary-color)',
+                    backgroundColor: 'rgba(13, 110, 253, 0.1)',
+                    tension: 0.1,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: {
+                        type: 'time',
+                        time: { unit: 'month', tooltipFormat: 'yyyy-MM-dd' },
+                        title: { display: true, text: 'تاريخ النتيجة' }
+                    },
+                    y: {
+                        title: { display: true, text: 'قيمة النتيجة' }
+                    }
+                }
+            }
+        });
+    }
+	
+	//نهاية الدالة
+	
+
+    function updatePagination(totalPages, page) {
+        const controls = document.getElementById('pagination-controls');
+        controls.innerHTML = `
+            <button onclick="changePage(${page - 1})" ${page <= 1 ? 'disabled' : ''}>السابق</button>
+            <span>صفحة ${page} من ${totalPages || 1}</span>
+            <button onclick="changePage(${page + 1})" ${page >= totalPages ? 'disabled' : ''}>التالي</button>
+        `;
+    }
+
+   function openAddModal() {
+    modal.innerHTML = `
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2><i data-feather="user-plus"></i> إضافة مريض جديد</h2>
+                <button class="close-btn" onclick="closeModal('main-modal')">&times;</button>
+            </div>
+            <form id="addPatientForm">
+                <div class="tabs-container">
+                    <div class="tabs-buttons">
+                        <button type="button" class="tab-btn active" onclick="switchTab(this, 'add-tab-basic')">البيانات الأساسية</button>
+                        <button type="button" class="tab-btn" onclick="switchTab(this, 'add-tab-medical')">البيانات الطبية والإدارية</button>
+                    </div>
+
+                    <div class="tab-content" id="add-tab-basic">
+                        <div class="form-section">
+                            <h3>البيانات الأساسية</h3>
+                            <div class="form-grid">
+                                <div class="form-group full-width">
+                                    <label for="add_name">الاسم الكامل <span style="color:var(--danger-color);">*</span></label>
+                                    <input type="text" id="add_name" required>
+                                    <span class="error-message">الاسم الكامل مطلوب.</span>
+                                </div>
+                                <div class="form-group">
+                                    <label for="add_national_id">الرقم القومي <span style="color:var(--danger-color);">*</span></label>
+                                    <input type="text" id="add_national_id" maxlength="14" required>
+                                    <span class="error-message">الرقم القومي مطلوب ويجب أن يكون 14 رقماً.</span>
+                                </div>
+                                <div class="form-group">
+                                    <label for="add_medical_id">الرقم الطبي <span style="color:var(--danger-color);">*</span></label>
+                                    <input type="text" id="add_medical_id" required>
+                                    <span class="error-message">الرقم الطبي مطلوب.</span>
+                                </div>
+								                        <div class="form-group">
+                            <label for="add_gender">الجنس</label>
+                            <input type="text" id="add_gender" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label for="add_dob">تاريخ الميلاد</label>
+                            <input type="text" id="add_dob" readonly>
+                        </div>
+                                <div class="form-group">
+                                    <label for="add_blood_type">فصيلة الدم</label>
+                                    <select id="add_blood_type">
+                                        <option value="">اختر الفصيلة</option>
+                                        <option value="A+">A+</option> <option value="A-">A-</option>
+                                        <option value="B+">B+</option> <option value="B-">B-</option>
+                                        <option value="AB+">AB+</option> <option value="AB-">AB-</option>
+                                        <option value="O+">O+</option> <option value="O-">O-</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="add_phone">رقم الهاتف</label>
+                                    <input type="text" id="add_phone">
+                                </div>
+                                <div class="form-group">
+                                    <label for="add_added_date">تاريخ الإضافة*</label>
+                                    <input type="date" id="add_added_date" required>
+                                    <span class="error-message">تاريخ الإضافة مطلوب.</span>
+                                </div>
+                                <div class="form-group full-width">
+                                    <label for="add_address">العنوان</label>
+                                    <input type="text" id="add_address">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="tab-content hidden" id="add-tab-medical">
+                        <div class="form-section">
+                            <h3>البيانات الطبية والإدارية</h3>
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label for="add_referral_place">مكان الإحالة (الجهة الخارجية)</label>
+                                    <input type="text" id="add_referral_place">
+                                </div>
+                                <div class="form-group">
+                                    <label for="add_referral_date">تاريخ الإحالة <span style="color:var(--danger-color);">*</span></label>
+                                    <input type="date" id="add_referral_date" required>
+                                    <span class="error-message">تاريخ الإحالة مطلوب.</span>
+                                </div>
+
+                                <div class="form-group full-width">
+                                    <label>مدة الإحالة (الافتراضي 12 شهرًا)</label>
+                                    <div style="display: flex; flex-wrap: wrap; gap: 20px; padding-top: 10px;">
+                                        <label style="cursor:pointer; display:flex; align-items:center; gap:5px;"><input type="radio" name="add_referral_duration" value="1"> شهر واحد</label>
+                                        <label style="cursor:pointer; display:flex; align-items:center; gap:5px;"><input type="radio" name="add_referral_duration" value="3"> 3 أشهر</label>
+                                        <label style="cursor:pointer; display:flex; align-items:center; gap:5px;"><input type="radio" name="add_referral_duration" value="6"> 6 أشهر</label>
+                                        <label style="cursor:pointer; display:flex; align-items:center; gap:5px;"><input type="radio" name="add_referral_duration" value="12" checked> 12 شهرًا</label>
+                                    </div>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="add_dialysis_unit">الوحدة الداخلية <span style="color:var(--danger-color);">*</span></label>
+                                    <select id="add_dialysis_unit" required>
+                                        <option value="">اختر الوحدة...</option>
+                                        <option value="مستشفى طيبة">مستشفى طيبة</option>
+                                        <option value="وحدة الكلى القديمة">وحدة الكلى القديمة</option>
+                                        <option value="وحدة كلى الكيمان">وحدة كلى الكيمان</option>
+                                    </select>
+                                    <span class="error-message">الوحدة الداخلية مطلوبة.</span>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="add_virus_status">حالة الفيروسات <span style="color:var(--danger-color);">*</span></label>
+                                    <select id="add_virus_status" required>
+                                        <option value="">اختر الحالة...</option>
+                                        <option value="سلبي">سلبي</option>
+                                        <option value="ايجابي فيروس C">ايجابي فيروس C</option>
+                                        <option value="ايجابي فيروس B">ايجابي فيروس B</option>
+                                        <option value="الجراي زون">الجراي زون</option>
+                                    </select>
+                                    <span class="error-message">حالة الفيروسات مطلوبة.</span>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="add_chronic_diseases">الأمراض المزمنة</label>
+                                    <input type="text" id="add_chronic_diseases" placeholder="مثال: سكري، ضغط">
+                                </div>
+
+                                <div class="form-group full-width">
+                                    <label>أيام الغسيل الثابتة</label>
+                                    <div style="display: flex; flex-wrap: wrap; gap: 15px;" class="dialysis-days-group">
+                                        <label><input type="checkbox" value="Sat"> السبت</label>
+                                        <label><input type="checkbox" value="Sun"> الأحد</label>
+                                        <label><input type="checkbox" value="Mon"> الاثنين</label>
+                                        <label><input type="checkbox" value="Tue"> الثلاثاء</label>
+                                        <label><input type="checkbox" value="Wed"> الأربعاء</label>
+                                        <label><input type="checkbox" value="Thu"> الخميس</label>
+                                    </div>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="add_dialysis_shift">الشفت</label>
+                                    <select id="add_dialysis_shift">
+                                        <option value="">بدون</option>
+                                        <option value="1">الأول</option>
+                                        <option value="2">الثاني</option>
+                                        <option value="3">الثالث</option>
+                                        <option value="4">الرابع</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group full-width">
+                                    <label for="add_patient_notes">ملاحظات عامة عن المريض</label>
+                                    <textarea id="add_patient_notes" rows="3" placeholder="ملاحظات هامة عن المريض..."></textarea>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-submit" style="width:100%; margin-top: 20px;">💾 حفظ المريض</button>
+            </form>
+        </div>
+    `;
+
+    feather.replace();
+    openModal('main-modal');
+
+    setTimeout(() => {
+        const form = document.getElementById('addPatientForm');
+        if (form) {
+            form.addEventListener('submit', handleAddFormSubmit);
+        } else {
+            console.error("❌ لم يتم العثور على الفورم!");
+        }
+
+        const nationalIdInput = document.getElementById('add_national_id');
+        if (nationalIdInput) {
+            nationalIdInput.addEventListener('input', handleNationalIdInput);
+        }
+    }, 50); // تأخير بسيط لضمان تحميل العناصر
+}
+
+function switchTab(button, tabId) {
+    const container = button.closest('.tabs-container');
+    container.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+    container.querySelectorAll('.tab-content').forEach(tab => tab.classList.add('hidden'));
+
+    button.classList.add('active');
+    document.getElementById(tabId).classList.remove('hidden');
+}
+
+
+
+async function handleAddFormSubmit(event) {
+    event.preventDefault();
+    if (!validateForm('addPatientForm')) {
+        showToast('الرجاء مراجعة الحقول المطلوبة.', true);
+        return;
+    }
+
+    const selectedDays = Array.from(document.querySelectorAll('#addPatientForm .dialysis-days-group input:checked')).map(cb => cb.value);
+    
+    // ✅ جديد: جلب قيمة المدة المختارة من أزرار الراديو
+    const durationValue = document.querySelector('input[name="add_referral_duration"]:checked').value;
+
+    const data = {
+        name: document.getElementById('add_name').value,
+        medical_id: document.getElementById('add_medical_id').value,
+        national_id: document.getElementById('add_national_id').value,
+        phone: document.getElementById('add_phone').value,
+        address: document.getElementById('add_address').value,
+		added_date: document.getElementById('add_added_date').value,
+        referral_date: document.getElementById('add_referral_date').value,
+        referral_duration_months: durationValue, // ✅ إرسال المدة بدلاً من التاريخ
+        referral_place: document.getElementById('add_referral_place').value,
+        dialysis_unit: document.getElementById('add_dialysis_unit').value,
+        blood_type: document.getElementById('add_blood_type').value,
+        chronic_diseases: document.getElementById('add_chronic_diseases').value,
+        virus_status: document.getElementById('add_virus_status').value,
+        dob: document.getElementById('add_dob').value,
+        gender: document.getElementById('add_gender').value,
+        patient_notes: document.getElementById('add_patient_notes').value,
+        dialysis_days: selectedDays.join(','),
+        dialysis_shift: document.getElementById('add_dialysis_shift').value
+    };
+
+    try {
+        const response = await fetch('/api/patients', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(data)
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error);
+        
+        showToast('✅ تم إضافة المريض بنجاح!');
+        closeModal('main-modal');
+        loadPatients();
+    } catch (error) {
+        showToast(`❌ فشل إضافة المريض: ${error.message}`, true);
+    }
+}
+
+    function openEditModal(patient) {
+    modal.innerHTML = `
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2><i data-feather="edit"></i> تعديل بيانات: ${patient.name}</h2>
+                <button class="close-btn" onclick="closeModal('main-modal')">&times;</button>
+            </div>
+           <form id="editForm">
+		    <input type="hidden" id="edit_patient_id_hidden" value="${patient.id}">
+    <div class="tabs-container">
+        <div class="tabs-buttons">
+            <button type="button" class="tab-btn active" onclick="switchTab(this, 'edit-tab-basic')">البيانات الأساسية</button>
+            <button type="button" class="tab-btn" onclick="switchTab(this, 'edit-tab-medical')">البيانات الطبية والإدارية</button>
+        </div>
+        <div class="tab-content" id="edit-tab-basic">
+           <div class="form-section">
+                    <h3>البيانات الأساسية</h3>
+                    <div class="form-grid">
+                        <div class="form-group full-width">
+                            <label for="edit_name">الاسم الكامل <span style="color:var(--danger-color);">*</span></label>
+                            <input type="text" id="edit_name" value="${patient.name || ''}" required>
+                            <span class="error-message">الاسم الكامل مطلوب.</span>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_national_id">الرقم القومي</label>
+                            <input type="text" id="edit_national_id" value="${patient.national_id || ''}" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_medical_id">الرقم الطبي</label>
+                            <input type="text" id="edit_medical_id" value="${patient.medical_id || ''}" readonly>
+                        </div>
+						 <div class="form-group">
+                            <label for="edit_gender">الجنس</label>
+                            <input type="text" id="edit_gender" value="${patient.gender || ''}" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_dob">تاريخ الميلاد</label>
+                            <input type="text" id="edit_dob" value="${patient.dob || ''}" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_blood_type">فصيلة الدم</label>
+                            <select id="edit_blood_type">
+                                <option value="">اختر الفصيلة</option>
+                                <option value="A+">A+</option><option value="A-">A-</option>
+                                <option value="B+">B+</option><option value="B-">B-</option>
+                                <option value="AB+">AB+</option><option value="AB-">AB-</option>
+                                <option value="O+">O+</option><option value="O-">O-</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_phone">رقم الهاتف</label>
+                            <input type="text" id="edit_phone" value="${patient.phone || ''}">
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_added_date">تاريخ الإضافة*</label>
+                            <input type="date" id="edit_added_date" value="${patient.added_date ? patient.added_date.split('T')[0] : ''}" required>
+                            <span class="error-message">تاريخ الإضافة مطلوب.</span>
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="edit_address">العنوان</label>
+                            <input type="text" id="edit_address" value="${patient.address || ''}">
+                        </div>
+                    </div>
+                </div>
+        </div>
+        <div class="tab-content hidden" id="edit-tab-medical">
+            <div class="form-section">
+                    <h3>البيانات الطبية والإدارية</h3>
+                    <div class="form-grid">
+                         <div class="form-group">
+                            <label for="edit_referral_place">مكان الإحالة (الجهة الخارجية)</label>
+                            <input type="text" id="edit_referral_place" value="${patient.referral_place || ''}">
+                         </div>
+                         <div class="form-group">
+                            <label for="edit_referral_date">تاريخ الإحالة <span style="color:var(--danger-color);">*</span></label>
+                            <input type="date" id="edit_referral_date" value="${patient.referral_date ? patient.referral_date.split('T')[0] : ''}" required>
+                            <span class="error-message">تاريخ الإحالة مطلوب.</span>
+                         </div>
+                         
+                        <div class="form-group full-width">
+                            <label>مدة الإحالة (الافتراضي 12 شهرًا)</label>
+                            <div style="display: flex; flex-wrap: wrap; gap: 20px; padding-top: 10px;">
+                                <label style="cursor:pointer; display:flex; align-items:center; gap:5px;"><input type="radio" name="edit_referral_duration" value="1"> شهر واحد</label>
+                                <label style="cursor:pointer; display:flex; align-items:center; gap:5px;"><input type="radio" name="edit_referral_duration" value="3"> 3 أشهر</label>
+                                <label style="cursor:pointer; display:flex; align-items:center; gap:5px;"><input type="radio" name="edit_referral_duration" value="6"> 6 أشهر</label>
+                                <label style="cursor:pointer; display:flex; align-items:center; gap:5px;"><input type="radio" name="edit_referral_duration" value="12" checked> 12 شهرًا (سنة)</label>
+                            </div>
+                        </div>
+
+                         <div class="form-group">
+                            <label for="edit_dialysis_unit">الوحدة الداخلية <span style="color:var(--danger-color);">*</span></label>
+                            <select id="edit_dialysis_unit" required>
+                                <option value="">اختر الوحدة...</option>
+                                <option value="مستشفى طيبة">مستشفى طيبة</option>
+                                <option value="وحدة الكلى القديمة">وحدة الكلى القديمة</option>
+                                <option value="وحدة كلى الكيمان">وحدة كلى الكيمان</option>
+                            </select>
+                            <span class="error-message">الوحدة الداخلية مطلوبة.</span>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_virus_status">حالة الفيروسات <span style="color:var(--danger-color);">*</span></label>
+                            <select id="edit_virus_status" required>
+                                <option value="">اختر الحالة...</option>
+                                <option value="سلبي">سلبي</option>
+                                <option value="ايجابي فيروس C">ايجابي فيروس C</option>
+                                <option value="ايجابي فيروس B">ايجابي فيروس B</option>
+                                <option value="الجراي زون">الجراي زون</option>
+                            </select>
+                            <span class="error-message">حالة الفيروسات مطلوبة.</span>
+                        </div>
+                         <div class="form-group">
+                            <label for="edit_chronic_diseases">الأمراض المزمنة</label>
+                            <input type="text" id="edit_chronic_diseases" value="${patient.chronic_diseases || ''}">
+                         </div>
+                         <div class="form-group full-width">
+                            <label>أيام الغسيل الثابتة</label>
+                            <div style="display: flex; flex-wrap: wrap; gap: 15px;" class="dialysis-days-group"></div>
+                         </div>
+                         <div class="form-group">
+                            <label for="edit_dialysis_shift">الشفت</label>
+                            <select id="edit_dialysis_shift">
+                                <option value="">بدون</option>
+                                <option value="1">الأول</option>
+                                <option value="2">الثاني</option>
+                                <option value="3">الثالث</option>
+                                <option value="4">الرابع</option>
+                            </select>
+                        </div>
+                         <div class="form-group full-width">
+                            <label for="edit_patient_notes">ملاحظات عامة عن المريض</label>
+                            <textarea id="edit_patient_notes" rows="3" placeholder="ملاحظات هامة عن المريض...">${patient.patient_notes || ''}</textarea>
+                         </div>
+                    </div>
+                </div>
+        </div>
+    </div>
+    <button type="submit" class="btn btn-submit" style="width:100%">💾 حفظ التعديلات</button>
+</form>
+
+        </div>
+    `;
+
+    // --- كود ملء الحقول الديناميكية ---
+    const days = { Sat:'السبت', Sun:'الأحد', Mon:'الاثنين', Tue:'الثلاثاء', Wed:'الأربعاء', Thu:'الخميس' };
+    const patientDays = patient.dialysis_days ? patient.dialysis_days.split(',') : [];
+    const daysContainer = modal.querySelector('.dialysis-days-group');
+
+    for (const [enDay, arDay] of Object.entries(days)) {
+        const isChecked = patientDays.includes(enDay);
+        const checkboxHtml = `
+            <label style="display: flex; align-items: center; gap: 5px;">
+                <input type="checkbox" value="${enDay}" ${isChecked ? 'checked' : ''}> ${arDay}
+            </label>`;
+        daysContainer.innerHTML += checkboxHtml;
+    }
+
+    document.getElementById('edit_blood_type').value = patient.blood_type || '';
+    document.getElementById('edit_dialysis_unit').value = patient.dialysis_unit || ''; 
+    document.getElementById('edit_virus_status').value = patient.virus_status || '';
+    document.getElementById('edit_dialysis_shift').value = patient.dialysis_shift || '';
+
+    // --- كود فتح المودال وإضافة مستمع الحدث ---
+    feather.replace();
+    openModal('main-modal');
+    document.getElementById('editForm').addEventListener('submit', handleEditFormSubmit);
+}
+    
+    // --- دالة حفظ التعديلات (محدثة) ---
+   async function handleEditFormSubmit(event) {
+    event.preventDefault();
+    const form = event.target; 
+
+    if (!validateForm('editForm')) {
+        showToast('الرجاء مراجعة الحقول المطلوبة والصحيحة.', true);
+        return;
+    }
+
+    const selectedDays = [];
+    form.querySelectorAll('.dialysis-days-group input:checked').forEach(checkbox => {
+        selectedDays.push(checkbox.value);
+    });
+
+    // ✅ جديد: قراءة قيمة المدة المحددة من أزرار الراديو في نافذة التعديل
+    const durationValue = form.querySelector('input[name="edit_referral_duration"]:checked').value;
+
+    const patientId = form.querySelector('#edit_patient_id_hidden').value; 
+    const dataToSave = {
+        name: form.querySelector('#edit_name').value, 
+        phone: form.querySelector('#edit_phone').value, 
+        address: form.querySelector('#edit_address').value,
+        added_date: form.querySelector('#edit_added_date').value,
+        blood_type: form.querySelector('#edit_blood_type').value, 
+        referral_date: form.querySelector('#edit_referral_date').value, 
+        referral_duration_months: durationValue, // ✅ إرسال المدة المحددة إلى الواجهة الخلفية
+        referral_place: form.querySelector('#edit_referral_place').value, 
+        dialysis_unit: form.querySelector('#edit_dialysis_unit').value, 
+        virus_status: form.querySelector('#edit_virus_status').value, 
+        chronic_diseases: form.querySelector('#edit_chronic_diseases').value, 
+        patient_notes: form.querySelector('#edit_patient_notes').value, 
+        dialysis_days: selectedDays.join(','),
+        dialysis_shift: form.querySelector('#edit_dialysis_shift') ? form.querySelector('#edit_dialysis_shift').value : '' 
+    };
+
+    try {
+        const response = await fetch(`/api/patients/${patientId}`, {
+            method: 'PUT',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(dataToSave)
+        });
+        const result = await response.json();
+        if (!response.ok) {
+            const errorMessage = result.error || 'فشل غير معروف في حفظ التعديلات.';
+            showToast(`❌ ${errorMessage}`, true);
+            return;
+        }
+        showToast('✅ تم حفظ التعديلات بنجاح!');
+        closeModal('main-modal');
+        loadPatients();
+    } catch (error) {
+        showToast(`❌ حدث خطأ أثناء حفظ التعديلات. يرجى التحقق من اتصال الشبكة أو المحاولة لاحقًا.`, true);
+    }
+}
+    
+    function openSessionTransfusionModal(patient) {
+        // الحصول على الشهر الحالي لتعيينه كقيمة افتراضية للفلتر
+        const today = new Date();
+        const currentMonth = `${today.getFullYear()}-${(today.getMonth() + 1).toString().padStart(2, '0')}`;
+
+        modal.innerHTML = `
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2><i data-feather="droplet"></i> تسجيل / تعديل جلسة لـ: ${patient.name}</h2>
+                    <button class="close-btn" onclick="closeModal('main-modal')">&times;</button>
+                </div>
+                <div class="patient-info-display">
+                    <h4>معلومات المريض:</h4>
+                    <p>الرقم الطبي: ${patient.medical_id}</p>
+                </div>
+                <div id="session-transfusion-content">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                        <h4>الخطوة 1: اختر الجلسة لتحديثها</h4>
+                        <div class="month-filter-control">
+                            <label for="sessionMonthFilter" style="margin-right: 5px; font-weight: bold;">فلترة حسب الشهر:</label>
+                            <input type="month" id="sessionMonthFilter" value="${currentMonth}" 
+                                style="padding: 8px; border-radius: 5px; border: 1px solid var(--border-color);">
+                        </div>
+                    </div>
+                    <button class="btn btn-primary btn-sm" onclick="showAddSessionForm(${patient.id})" style="margin-bottom:15px;"><i data-feather="plus"></i> إضافة جلسة جديدة</button>
+                    <div class="sessions-list-container" id="sessionsListForTransfusion"><p class="no-sessions">جاري تحميل الجلسات...</p></div>
+                    <h4 style="margin-top:25px;">الخطوة 2: أدخل تفاصيل العملية / ملاحظات الجلسة</h4>
+                    <form id="transfusionSessionForm">
+                        <input type="hidden" id="selected_session_id">
+                        <div class="form-group">
+                            <label for="transfusion_blood_bags">عدد أكياس الدم (يجب أن يكون رقمًا صحيحًا وموجبًا)</label>
+                            <input type="number" id="transfusion_blood_bags" value="0" min="0">
+                            <span class="error-message">الرجاء إدخال عدد صحيح وموجب لأكياس الدم.</span>
+                        </div>
+                        <div class="form-group">
+                            <label for="transfusion_notes">ملاحظات إضافية على الجلسة</label>
+                            <textarea id="transfusion_notes" rows="3" placeholder="أدخل أي ملاحظات هنا..."></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary" style="width:100%;">💾 حفظ التعديلات</button>
+                    </form>
+                </div>
+                <div id="add-new-session-form" style="display: none; border-top: 1px solid var(--border-color); padding-top: 20px; margin-top: 20px;">
+                    <h4>إضافة جلسة جديدة للمريض ${patient.name}</h4>
+                    <form id="addNewSessionForm">
+                        <div class="form-group">
+                            <label for="new_session_date">تاريخ الجلسة الجديدة <span style="color:var(--danger-color);">*</span></label>
+                            <input type="date" id="new_session_date" required>
+                            <span class="error-message">تاريخ الجلسة الجديدة مطلوب.</span>
+                        </div>
+                        <div class="form-group">
+                            <label for="new_session_notes">ملاحظات الجلسة الجديدة</label>
+                            <textarea id="new_session_notes" rows="3" placeholder="ملاحظات الجلسة الجديدة..."></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-submit" style="width:100%;">➕ إضافة جلسة</button>
+                         <button type="button" class="btn btn-secondary" onclick="hideAddSessionForm()" style="width:100%; margin-top: 10px;">إلغاء</button>
+                    </form>
+                </div>
+            </div>
+        `;
+        feather.replace();
+        openModal('main-modal'); // فتح المودال الرئيسي
+        
+        // جلب الجلسات للمريض والشهر الافتراضي
+        loadSessionsForTransfusionModal(patient.id, currentMonth);
+
+        // إضافة مستمع حدث لتغيير فلتر الشهر
+        document.getElementById('sessionMonthFilter').addEventListener('change', (event) => {
+            loadSessionsForTransfusionModal(patient.id, event.target.value);
+        });
+        
+        document.getElementById('transfusionSessionForm').addEventListener('submit', handleTransfusionSubmit);
+    }
+
+    async function loadSessionsForTransfusionModal(patientId, month) {
+        const sessionsListDiv = document.getElementById('sessionsListForTransfusion');
+        sessionsListDiv.innerHTML = '<p class="no-sessions">جاري تحميل الجلسات...</p>'; // رسالة تحميل
+        try {
+            // إضافة معلمة الشهر إلى طلب الـ fetch
+            const sessionsRes = await fetch(`/api/sessions/patient/${patientId}?month=${month}`);
+            if(!sessionsRes.ok) throw new Error("فشل في جلب جلسات المريض.");
+            const sessions = await sessionsRes.json();
+            sessionsListDiv.innerHTML = ''; // مسح رسالة التحميل
+
+            if (sessions.length > 0) {
+                sessions.forEach(session => {
+                    sessionsListDiv.innerHTML += `<label><input type="radio" name="selected_session" value="${session.id}" data-notes="${session.notes || ''}" data-bags="${session.blood_transfusion_bags || 0}" data-session-date="${session.session_date}"><span>جلسة بتاريخ: ${session.session_date} <strong style="color:var(--primary-dark);">(أكياس دم: ${session.blood_transfusion_bags || 0})</strong></span></label>`;
+                });
+                sessionsListDiv.querySelectorAll('input[name="selected_session"]').forEach(radio => {
+                    radio.addEventListener('change', function() {
+                        document.getElementById('selected_session_id').value = this.value;
+                        document.getElementById('transfusion_notes').value = this.dataset.notes;
+                        document.getElementById('transfusion_blood_bags').value = this.dataset.bags;
+                    });
+                });
+            } else {
+                sessionsListDiv.innerHTML = '<p class="no-sessions">لا توجد جلسات مسجلة لهذا المريض في هذا الشهر.</p>';
+            }
+        } catch (err) {
+            sessionsListDiv.innerHTML = `<p style="color:var(--danger-color); text-align:center;">حدث خطأ أثناء تحميل الجلسات: ${err.message}</p>`;
+        }
+    }
+
+    async function handleTransfusionSubmit(e) {
+        e.preventDefault();
+        const selectedSessionRadio = document.querySelector('#sessionsListForTransfusion input[name="selected_session"]:checked');
+        if (!selectedSessionRadio) {
+            showToast('الرجاء اختيار جلسة أولاً لتحديثها.', true);
+            return;
+        }
+        if (!validateForm('transfusionSessionForm')) { return; }
+        const sessionId = selectedSessionRadio.value;
+        const data = { 
+            blood_transfusion_bags: parseInt(document.getElementById('transfusion_blood_bags').value, 10), 
+            notes: document.getElementById('transfusion_notes').value 
+        };
+        try {
+            const res = await fetch(`/api/sessions/transfusion/${sessionId}`, {
+                method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)
+            });
+            if (!res.ok) { throw new Error((await res.json()).error || 'فشل غير معروف.'); }
+            showToast('✅ تم حفظ بيانات الجلسة بنجاح!');
+            const updatedLabel = selectedSessionRadio.closest('label');
+            if (updatedLabel) {
+                updatedLabel.querySelector('span').innerHTML = `جلسة بتاريخ: ${selectedSessionRadio.dataset.sessionDate} <strong style="color:var(--primary-dark);">(أكياس دم: ${data.blood_transfusion_bags})</strong>`;
+                selectedSessionRadio.dataset.bags = data.blood_transfusion_bags;
+                selectedSessionRadio.dataset.notes = data.notes;
+            }
+        } catch(err) { showToast(`❌ حدث خطأ: ${err.message}`, true); }
+    }
+
+    function showAddSessionForm(patientId) {
+        document.getElementById('session-transfusion-content').style.display = 'none';
+        document.getElementById('add-new-session-form').style.display = 'block';
+        const form = document.getElementById('addNewSessionForm');
+        form.dataset.patientId = patientId;
+        form.addEventListener('submit', handleAddNewSessionFormSubmit);
+    }
+
+    function hideAddSessionForm() {
+        document.getElementById('add-new-session-form').style.display = 'none';
+        document.getElementById('session-transfusion-content').style.display = 'block';
+        document.getElementById('new_session_date').value = '';
+        document.getElementById('new_session_notes').value = '';
+    }
+
+    async function handleAddNewSessionFormSubmit(e) {
+        e.preventDefault();
+        if (!validateForm('addNewSessionForm')) { return; }
+        const data = {
+            patient_id: this.dataset.patientId,
+            session_date: document.getElementById('new_session_date').value,
+            notes: document.getElementById('new_session_notes').value
+        };
+        try {
+            const res = await fetch('/api/sessions', {
+                method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)
+            });
+            if (!res.ok) { throw new Error((await res.json()).error || 'فشل.'); }
+            showToast('✅ تم إضافة الجلسة الجديدة بنجاح!');
+            hideAddSessionForm();
+            // بعد إضافة جلسة جديدة، أعد تحميل الجلسات مع الفلتر الشهري الحالي
+            const currentMonthFilter = document.getElementById('sessionMonthFilter').value;
+            loadSessionsForTransfusionModal(data.patient_id, currentMonthFilter); 
+            document.getElementById('transfusion_blood_bags').value = 0;
+            document.getElementById('transfusion_notes').value = '';
+        } catch (err) { showToast(`❌ حدث خطأ في إضافة الجلسة: ${err.message}`, true); }
+    }
+    
+    function openImportModal() {
+        modal.innerHTML = `
+            <div class="modal-content" style="max-width: 500px;">
+                <div class="modal-header">
+                    <h2><i data-feather="upload"></i> استيراد المرضى من Excel</h2>
+                    <button class="close-btn" onclick="closeModal('main-modal')">&times;</button>
+                </div>
+                <p style="margin-bottom: 20px; color: var(--text-muted);">
+                    يرجى تحميل ملف Excel يحتوي على بيانات المرضى.
+                    <a href="/api/patients/template/download" target="_blank" class="text-link" style="font-weight: 500;">
+                        <i data-feather="download" style="width:16px; height:16px;"></i>
+                        تحميل النموذج
+                    </a>
+                </p>
+                <form id="importForm" enctype="multipart/form-data">
+                    <div class="form-group">
+                        <label for="excelFile">اختر ملف Excel</label>
+                        <input type="file" id="excelFile" accept=".xlsx, .xls" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width:100%;">استيراد</button>
+                </form>
+            </div>
+        `;
+        feather.replace();
+        openModal('main-modal'); // فتح المودال الرئيسي
+        document.getElementById('importForm').addEventListener('submit', handleImportSubmit);
+    }
+	//=========================================================
+// ||   *** START: الكود الجديد لإضافة وظيفة تصدير الفواتير *** ||
+//=========================================================
+
+/**
+ * تفتح مودال للمستخدم لاختيار شهر تصدير الفواتير.
+ */
+function openExportInvoicesModal() {
+    modal.innerHTML = `
+        <div class="modal-content" style="max-width: 400px;">
+            <div class="modal-header">
+                <h2><i data-feather="file-text"></i> تصدير الفواتير الشهرية</h2>
+                <button class="close-btn" onclick="closeModal('main-modal')">&times;</button>
+            </div>
+            <div class="form-group">
+                <label for="invoiceExportMonth">اختر الشهر للتصدير*</label>
+                <input type="month" id="invoiceExportMonth" required style="width:100%;">
+            </div>
+            <div class="form-group">
+                <label for="invoiceExportUnit">اختر الوحدة للتصدير*</label>
+                <select id="invoiceExportUnit" required style="width:100%;">
+                    <option value="">-- اختر وحدة --</option>
+                    <option value="all">كل الوحدات</option>
+                    <option value="مستشفى طيبة">مستشفى طيبة</option>
+                    <option value="وحدة الكلى القديمة">وحدة الكلى القديمة</option>
+                    <option value="وحدة كلى الكيمان">وحدة كلى الكيمان</option>
+                </select>
+            </div>
+            <button type="button" class="btn btn-success" style="width:100%;" onclick="handleExportInvoices()">تصدير ملف Excel</button>
+        </div>
+    `;
+    feather.replace();
+    openModal('main-modal');
+    
+    const monthInput = document.getElementById('invoiceExportMonth');
+    if (monthInput) {
+        monthInput.value = new Date().toISOString().slice(0, 7);
+    }
+}
+
+/**
+ * تعالج عملية تصدير الفواتير بعد اختيار الشهر.
+ */
+function handleExportInvoices() {
+    const monthInput = document.getElementById('invoiceExportMonth');
+    const unitInput = document.getElementById('invoiceExportUnit'); // ✅ جلب حقل الوحدة
+    
+    if (!monthInput.value) {
+        showToast('الرجاء اختيار الشهر الذي تريد تصديره.', true);
+        return;
+    }
+    // ✅ التحقق من اختيار الوحدة
+    if (!unitInput.value) {
+        showToast('الرجاء اختيار الوحدة التي تريد تصديرها.', true);
+        return;
+    }
+
+    const monthYear = monthInput.value;
+    const dialysisUnit = unitInput.value; // ✅ الحصول على قيمة الوحدة
+    
+    // ✅ تحديث الرابط ليشمل الوحدة كـ query parameter
+    // مثال: /api/billing/export/2025-07?unit=مستشفى%20طيبة
+    window.location.href = `/api/billing/export/${monthYear}?unit=${encodeURIComponent(dialysisUnit)}`;
+    
+    closeModal('main-modal');
+}
+
+//=========================================================
+// ||    *** END: الكود الجديد لإضافة وظيفة تصدير الفواتير *** ||
+//=========================================================
+
+    async function handleImportSubmit(event) {
+        event.preventDefault();
+        const fileInput = document.getElementById('excelFile');
+        const file = fileInput.files[0];
+        if (!file) { showToast('الرجاء اختيار ملف Excel للاستيراد.', true); return; }
+        const formData = new FormData();
+        formData.append('file', file);
+        try {
+            const response = await fetch('/api/patients/import', { method: 'POST', body: formData });
+            const result = await response.json();
+            if (!response.ok) { throw new Error(result.details || result.error || 'فشل.'); }
+            showToast(`✅ ${result.message}`);
+            closeModal('main-modal'); // إغلاق المودال الرئيسي
+            loadPatients();
+        } catch (error) { showToast(`❌ حدث خطأ غير متوقع أثناء الاستيراد. ${error.message}`, true); }
+    }
+
+    function openPrintCardOptionsModal(patient) {
+        modal.innerHTML = `
+            <div class="modal-content" style="max-width: 400px;">
+                <div class="modal-header">
+                    <h2>طباعة كارت لـ: ${patient.name}</h2>
+                    <button class="close-btn" onclick="closeModal('main-modal')">&times;</button>
+                </div>
+                <div class="form-group">
+                    <label for="reportMonth">اختر شهر التقرير</label>
+                    <input type="month" id="reportMonth" required style="width:100%;">
+                </div>
+                <button type="button" class="btn btn-primary" style="width:100%;" onclick="generateReportCard(${patient.id})">إنشاء التقرير</button>
+            </div>
+        `;
+        openModal('main-modal'); // فتح المودال الرئيسي
+    }
+
+    function generateReportCard(patientId) {
+        const month = document.getElementById('reportMonth').value;
+        if (!month) {
+            showToast('الرجاء اختيار الشهر لإنشاء التقرير.', true);
+            return;
+        }
+        window.open(`patient-report.html?id=${patientId}&month=${month}`, '_blank');
+        closeModal('main-modal'); // إغلاق المودال الرئيسي
+    }
+
+    function openInvoiceOptionsModal(patient) {
+        modal.innerHTML = `
+            <div class="modal-content" style="max-width: 400px;">
+                <div class="modal-header">
+                    <h2>إنشاء فاتورة لـ: ${patient.name}</h2>
+                    <button class="close-btn" onclick="closeModal('main-modal')">&times;</button>
+                </div>
+                <div class="form-group">
+                    <label for="invoiceMonth">اختر شهر الفاتورة</label>
+                    <input type="month" id="invoiceMonth" required style="width:100%;">
+                </div>
+                <button type="button" class="btn btn-primary" style="width:100%;" onclick="generateInvoice(${patient.id})">إنشاء الفاتورة</button>
+            </div>
+        `;
+        openModal('main-modal'); // فتح المودال الرئيسي
+    }
+
+    function generateInvoice(patientId) {
+        const month = document.getElementById('invoiceMonth').value;
+        if (!month) {
+            showToast('الرجاء اختيار الشهر لإنشاء الفاتورة.', true);
+            return;
+        }
+        window.open(`invoice.html?id=${patientId}&month=${month}`, '_blank');
+        closeModal('main-modal'); // إغلاق المودال الرئيسي
+    }
+
+    async function confirmDeletePatient(patientId, patientName) {
+        if (confirm(`هل أنت متأكد من حذف المريض "${patientName}"؟ هذا الإجراء لا يمكن التراجع عنه وسيحذف جميع جلساته.`)) {
+            try {
+                const response = await fetch(`/api/patients/${patientId}`, { method: 'DELETE' });
+                const result = await response.json();
+                if (!response.ok) { throw new Error(result.error || 'فشل.'); }
+                showToast('✅ تم حذف المريض بنجاح!');
+                loadPatients();
+            } catch (error) { showToast(`❌ حدث خطأ أثناء حذف المريض. ${error.message}`, true); }
+        }
+    }
+
+  function confirmArchivePatient(patientId, patientName) {
+    const archiveModal = document.getElementById('archiveReasonModal');
+    
+    // ببساطة قم بملء البيانات وإعادة تعيين الحقول
+    archiveModal.querySelector('#archive_patient_id').value = patientId;
+    archiveModal.querySelector('#archive_patient_name').value = patientName;
+    archiveModal.querySelector('#patientNameToArchive').textContent = patientName; 
+    
+    // إعادة تعيين الحقول إلى حالتها الافتراضية
+    archiveModal.querySelector('#archive_reason_select').value = '';
+    archiveModal.querySelector('#archive_details_group').style.display = 'none';
+    archiveModal.querySelector('#archive_details_text').value = '';
+    archiveModal.querySelector('#date_of_death_group').style.display = 'none';
+    archiveModal.querySelector('#date_of_death_input').value = '';
+
+    // افتح النافذة
+    openModal('archiveReasonModal');
+}
+function openMedicalReportModal(patientId) {
+    // فتح صفحة التقرير الطبي في نافذة جديدة
+    window.open(`medical-report.html?id=${patientId}`, '_blank');
+}
+
+function toggleActionsDropdown(event, buttonElement) {
+        event.stopPropagation();
+        const dropdownContent = buttonElement.nextElementSibling;
+
+        // إغلاق كل القوائم الأخرى أولاً
+        document.querySelectorAll('.dropdown-content.show').forEach(openDropdown => {
+            if (openDropdown !== dropdownContent) {
+                openDropdown.classList.remove('show');
+            }
+        });
+
+        // فتح أو إغلاق القائمة الحالية
+        dropdownContent.classList.toggle('show');
+
+        // ✅ START: الكود الجديد لجعل القائمة ذكية
+        if (dropdownContent.classList.contains('show')) {
+            const dropdownRect = dropdownContent.getBoundingClientRect();
+            const viewportHeight = window.innerHeight;
+
+            // إذا كانت القائمة ستخرج خارج أسفل الشاشة، اجعلها تفتح للأعلى
+            if (dropdownRect.bottom > viewportHeight) {
+                dropdownContent.classList.add('opens-up');
+            } else {
+                dropdownContent.classList.remove('opens-up');
+            }
+        }
+        // ✅ END: الكود الجديد
+    }
+
+async function handleArchiveReasonSubmit(event) {
+    event.preventDefault();
+    const form = event.target;
+    const patientId = form.querySelector('#archive_patient_id').value;
+    const archiveReason = form.querySelector('#archive_reason_select').value;
+    const archiveDetails = form.querySelector('#archive_details_text').value;
+    // ✅ 1. قراءة تاريخ الوفاة من الحقل المخصص له
+    const dateOfDeath = form.querySelector('#date_of_death_input').value;
+
+    if (!archiveReason) {
+        showToast('الرجاء اختيار سبب الأرشفة.', true);
+        return;
+    }
+    
+    // التحقق من إدخال التفاصيل إذا كان السبب يتطلب ذلك
+    if ((archiveReason === 'تحويل لجهة خارجية أخرى' || archiveReason === 'أخرى') && archiveDetails.trim() === '') {
+        showToast('الرجاء إدخال تفاصيل سبب الأرشفة.', true);
+        return;
+    }
+
+    // التحقق من إدخال تاريخ الوفاة إذا كان السبب هو "وفاة"
+    if (archiveReason === 'وفاة' && !dateOfDeath) {
+        showToast('الرجاء إدخال تاريخ الوفاة.', true);
+        return;
+    }
+    
+    // ✅ 2. إضافة تاريخ الوفاة إلى البيانات التي سيتم إرسالها
+    const dataToSend = { 
+        patientIds: [patientId],
+        archiveReason: archiveReason,
+        archiveDetails: archiveDetails.trim(),
+        date_of_death: dateOfDeath || null 
+    };
+
+    try {
+        const response = await fetch('/api/archive/patient-manual', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(dataToSend)
+        });
+        const result = await response.json();
+        if (!response.ok) { throw new Error(result.error || 'فشل.'); }
+        showToast(`✅ ${result.message}`);
+        closeModal('archiveReasonModal');
+        loadPatients(); 
+    } catch (error) { 
+        showToast(`❌ حدث خطأ أثناء أرشفة المريض: ${error.message}`, true); 
+    }
+}
+document.addEventListener('DOMContentLoaded', () => {
+    // --- START: الكود الخاص بالتحكم في نافذة الأرشفة ---
+    const archiveReasonSelect = document.getElementById('archive_reason_select');
+    const archiveDetailsGroup = document.getElementById('archive_details_group');
+    const dateOfDeathGroup = document.getElementById('date_of_death_group'); // تعريف حقل تاريخ الوفاة
+    const dateOfDeathInput = document.getElementById('date_of_death_input'); // تعريف حقل تاريخ الوفاة
+
+    if (archiveReasonSelect && archiveDetailsGroup) {
+        archiveReasonSelect.addEventListener('change', function() {
+            // إظهار أو إخفاء حقل "تفاصيل إضافية"
+            if (this.value === 'تحويل لجهة خارجية أخرى' || this.value === 'أخرى') {
+                archiveDetailsGroup.style.display = 'block';
+                archiveDetailsGroup.querySelector('textarea').setAttribute('required', 'true');
+            } else {
+                archiveDetailsGroup.style.display = 'none';
+                archiveDetailsGroup.querySelector('textarea').removeAttribute('required');
+                archiveDetailsGroup.querySelector('textarea').value = ''; 
+            }
+            
+            // إظهار أو إخفاء حقل "تاريخ الوفاة"
+            if (this.value === 'وفاة') {
+                dateOfDeathGroup.style.display = 'block';
+                dateOfDeathInput.setAttribute('required', 'true');
+            } else {
+                dateOfDeathGroup.style.display = 'none';
+                dateOfDeathInput.removeAttribute('required');
+                dateOfDeathInput.value = '';
+            }
+        });
+    }
+
+    const archiveReasonForm = document.getElementById('archiveReasonForm');
+    if (archiveReasonForm) {
+        archiveReasonForm.addEventListener('submit', handleArchiveReasonSubmit);
+    }
+    // --- END: الكود الخاص بالتحكم في نافذة الأرشفة ---
+	
+
+    // --- START: بقية مستمعي الأحداث ---
+    document.getElementById('searchInput').addEventListener('input', () => { currentPage = 1; loadPatients(); });
+    document.getElementById('referralPlaceFilter').addEventListener('input', () => { currentPage = 1; loadPatients(); });
+    document.getElementById('statusFilter').addEventListener('change', () => { currentPage = 1; loadPatients(); });
+	document.getElementById('dayFilter').addEventListener('change', () => { currentPage = 1; loadPatients(); });
+	document.getElementById('unitFilter').addEventListener('change', () => { currentPage = 1; loadPatients(); });
+    
+    window.onclick = (event) => {
+        if (event.target === document.getElementById('main-modal')) {
+            closeModal('main-modal');
+        }
+        if (event.target === document.getElementById('archiveReasonModal')) {
+            closeModal('archiveReasonModal');
+        }
+        if (!event.target.closest('.actions-dropdown')) {
+            document.querySelectorAll('.dropdown-content.show').forEach(openDropdown => {
+                openDropdown.classList.remove('show');
+            });
+        }
+    }; 
+	
+    document.addEventListener('keydown', (event) => { 
+        if (event.key === 'Escape') { 
+            closeModal('main-modal'); 
+            closeModal('archiveReasonModal'); 
+        } 
+        if (!event.target.closest('.actions-dropdown')) {
+            document.querySelectorAll('.dropdown-content.show').forEach(openDropdown => {
+                openDropdown.classList.remove('show');
+            });
+        }
+    });
+
+    // --- START: كود تحميل الهيدر والفوتر وبدء تحميل المرضى ---
+    Promise.all([
+        fetch('includes/header.html').then(res => res.text()),
+        fetch('includes/footer.html').then(res => res.text())
+    ]).then(([headerHtml, footerHtml]) => {
+        if (document.getElementById('header-placeholder')) { document.getElementById('header-placeholder').innerHTML = headerHtml; }
+        if (document.getElementById('footer-placeholder')) { document.getElementById('footer-placeholder').innerHTML = footerHtml; }
+        feather.replace();
+    }).catch(err => { showToast('❌ فشل تحميل عناصر الصفحة الأساسية.', true); });
+    
+    window.onload = loadPatients;
+}); </script>
+</body>
+</html>

@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>إدارة جلسات يوم معين</title>
+    <script src="vendor/feather.min.js"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .page-container { max-width: 1200px; margin: 25px auto; padding: 25px; background-color: var(--card-bg); border-radius: var(--border-radius); box-shadow: var(--shadow); }
+        .controls { display: flex; justify-content: center; align-items: center; gap: 15px; margin-bottom: 25px; padding-bottom: 20px; border-bottom: 1px solid var(--border-color); flex-wrap: wrap; }
+        .grid-container { display: grid; grid-template-columns: 1fr 1fr; gap: 25px; }
+        .list-container h3 { margin-top: 0; text-align: center; color: var(--primary-color); display: flex; justify-content: center; align-items: center; gap: 10px;}
+        .patient-list { list-style: none; padding: 10px; margin: 0; border: 1px solid var(--border-color); border-radius: var(--border-radius-small); background-color: #f8f9fa; min-height: 50vh; overflow-y: auto; }
+        .patient-list li { padding: 10px; background-color: white; border: 1px solid #ddd; border-radius: 5px; margin-bottom: 8px; cursor: pointer; transition: background-color 0.2s ease; }
+        .patient-list li:hover { background-color: var(--primary-light); border-color: var(--primary-color); }
+        .action-bar { text-align: center; margin-top: 30px; }
+
+        /* ✅ START: تنسيق جديد لعدّاد المرضى */
+        .patient-count {
+            display: inline-block;
+            background-color: var(--primary-color);
+            color: white;
+            font-size: 14px;
+            font-weight: 700;
+            padding: 2px 10px;
+            border-radius: 50px;
+        }
+        /* ✅ END: تنسيق جديد لعدّاد المرضى */
+    </style>
+</head>
+<body>
+    <header class="main-header" id="header-placeholder"></header>
+    <main class="main-content">
+        <div class="page-container">
+            <h2>إدارة وتعديل جلسات يوم معين</h2>
+            <div class="controls">
+                <label for="sessionDate">اختر التاريخ:</label>
+                <input type="date" id="sessionDate" class="form-control" style="width: auto;">
+                <label for="virusStatusFilter">حالة الفيروسات:</label>
+                <select id="virusStatusFilter" class="form-control" style="width: auto;">
+                    <option value="">الكل</option>
+                    <option value="سلبي">سلبي</option>
+                    <option value="ايجابي فيروس C">ايجابي فيروس C</option>
+                    <option value="ايجابي فيروس B">ايجابي فيروس B</option>
+                    <option value="الجراي زون">الجراي زون</option>
+                </select>
+				<label for="dialysisUnitFilter">الوحدة الداخلية:</label>
+<select id="dialysisUnitFilter" class="form-control" style="width: auto;">
+    <option value="">كل الوحدات</option>
+    <option value="مستشفى طيبة">مستشفى طيبة</option>
+    <option value="وحدة الكلى القديمة">وحدة الكلى القديمة</option>
+    <option value="وحدة كلى الكيمان">وحدة كلى الكيمان</option>
+</select>
+                <button class="btn btn-primary" id="loadDateBtn"><i data-feather="search"></i> عرض</button>
+            </div>
+            <div class="grid-container">
+                <div class="list-container" id="with-session-container">
+                    <h3>
+                        <span>مرضى لديهم جلسة</span>
+                        <span class="patient-count" id="with-session-count">(0)</span>
+                    </h3>
+                    <input type="search" class="form-control" style="margin-bottom: 10px;" placeholder="بحث..." oninput="filterList('with-session-list', this.value)">
+                    <ul class="patient-list" id="with-session-list"></ul>
+                </div>
+                <div class="list-container" id="without-session-container">
+                    <h3>
+                        <span>مرضى متوقع حضورهم</span>
+                        <span class="patient-count" id="without-session-count">(0)</span>
+                    </h3>
+                    <input type="search" class="form-control" style="margin-bottom: 10px;" placeholder="بحث..." oninput="filterList('without-session-list', this.value)">
+                    <ul class="patient-list" id="without-session-list"></ul>
+                </div>
+            </div>
+            <div class="action-bar">
+                <button class="btn btn-success" id="saveChangesBtn"><i data-feather="save"></i> حفظ التغييرات</button>
+            </div>
+        </div>
+    </main>
+    <footer class="main-footer" id="footer-placeholder"></footer>
+    <div id="toast" class="toast"></div>
+
+<script>
+    let initialSessionPatientIds = new Set();
+    let currentDate = '';
+
+    // ✅ دالة جديدة لتحديث العدّادات
+    function updateCounts() {
+        const withCount = document.getElementById('with-session-list').children.length;
+        const withoutCount = document.getElementById('without-session-list').children.length;
+        document.getElementById('with-session-count').textContent = `(${withCount})`;
+        document.getElementById('without-session-count').textContent = `(${withoutCount})`;
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const dateInput = document.getElementById('sessionDate');
+        const virusFilter = document.getElementById('virusStatusFilter');
+
+        dateInput.value = new Date().toISOString().split('T')[0];
+        currentDate = dateInput.value;
+        loadPatientsForDate(currentDate);
+
+        document.getElementById('loadDateBtn').addEventListener('click', () => {
+            currentDate = dateInput.value;
+            loadPatientsForDate(currentDate);
+        });
+
+        virusFilter.addEventListener('change', () => {
+            currentDate = dateInput.value;
+            loadPatientsForDate(currentDate);
+        });
+		// ✅ مستمع حدث لفلتر الوحدة الداخلية
+document.getElementById('dialysisUnitFilter').addEventListener('change', () => {
+    currentDate = dateInput.value;
+    loadPatientsForDate(currentDate);
+});
+
+        document.getElementById('saveChangesBtn').addEventListener('click', saveChanges);
+        
+        Promise.all([fetch('includes/header.html').then(r=>r.text()), fetch('includes/footer.html').then(r=>r.text())])
+        .then(([h, f]) => {
+            document.getElementById('header-placeholder').innerHTML = h;
+            document.getElementById('footer-placeholder').innerHTML = f;
+            if (window.initializeHeader) initializeHeader(); else feather.replace();
+        });
+    });
+
+async function loadPatientsForDate(date) {
+    if (!date) { 
+        showToast('الرجاء اختيار تاريخ أولاً.', true); 
+        return; 
+    }
+    const virusStatus = document.getElementById('virusStatusFilter').value;
+    const dialysisUnit = document.getElementById('dialysisUnitFilter').value; // ✅ جلب قيمة فلتر الوحدة
+    const withSessionList = document.getElementById('with-session-list');
+    const withoutSessionList = document.getElementById('without-session-list');
+    withSessionList.innerHTML = '<li>جاري التحميل...</li>';
+    withoutSessionList.innerHTML = '<li>جاري التحميل...</li>';
+    
+    try {
+        // ✅ تحديث الرابط ليشمل فلتر الوحدة الداخلية
+        const res = await fetch(`/api/sessions/by-date/${date}?virus_status=${virusStatus}&dialysis_unit=${dialysisUnit}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'فشل تحميل البيانات');
+        
+        initialSessionPatientIds = new Set(data.with_session.map(p => p.id));
+        
+        populateList('with-session-list', data.with_session);
+        populateList('without-session-list', data.without_session);
+
+        updateCounts();
+    } catch (err) {
+        showToast(`فشل تحميل بيانات المرضى: ${err.message}`, true);
+        withSessionList.innerHTML = `<li>خطأ في التحميل</li>`;
+        withoutSessionList.innerHTML = `<li>خطأ في التحميل</li>`;
+    }
+}
+
+    function populateList(listId, patients) {
+        const list = document.getElementById(listId);
+        list.innerHTML = '';
+        patients.forEach(p => {
+            const li = document.createElement('li');
+            li.textContent = `${p.name} (${p.medical_id})`;
+            li.dataset.patientId = p.id;
+            li.onclick = () => movePatient(li);
+            list.appendChild(li);
+        });
+    }
+
+    function movePatient(listItem) {
+        const fromListId = listItem.parentElement.id;
+        const toListId = fromListId === 'with-session-list' ? 'without-session-list' : 'with-session-list';
+        document.getElementById(toListId).appendChild(listItem);
+        updateCounts();
+    }
+    
+    async function saveChanges() {
+        const withSessionList = document.getElementById('with-session-list');
+        const currentSessionPatientIds = new Set(Array.from(withSessionList.children).map(li => parseInt(li.dataset.patientId)));
+        
+        const addedPatientIds = Array.from(currentSessionPatientIds).filter(id => !initialSessionPatientIds.has(id));
+        const removedPatientIds = Array.from(initialSessionPatientIds).filter(id => !currentSessionPatientIds.has(id));
+        
+        if (addedPatientIds.length === 0 && removedPatientIds.length === 0) {
+            showToast('لم يتم إجراء أي تغييرات لحفظها.', false);
+            return;
+        }
+
+        const data = { date: currentDate, added: addedPatientIds, removed: removedPatientIds };
+        
+        try {
+            const response = await fetch('/api/sessions/update-by-date', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error);
+            showToast(result.message);
+            loadPatientsForDate(currentDate); // إعادة تحميل البيانات بعد الحفظ لتحديث الحالة
+        } catch (error) {
+            showToast(`فشل حفظ التغييرات: ${error.message}`, true);
+        }
+    }
+
+    function filterList(listId, searchTerm) {
+        const list = document.getElementById(listId);
+        const items = list.getElementsByTagName('li');
+        const term = searchTerm.toLowerCase();
+        for (let i = 0; i < items.length; i++) {
+            const item = items[i];
+            item.style.display = item.textContent.toLowerCase().includes(term) ? '' : 'none';
+        }
+    }
+    function showToast(m, e=false) {
+        const t=document.getElementById("toast");
+        t.textContent=m;
+        t.className=`toast show ${e?"error":""}`;
+        setTimeout(()=>{t.className=t.className.replace("show","")},3000);
+    }
+</script>
+</body>
+</html>

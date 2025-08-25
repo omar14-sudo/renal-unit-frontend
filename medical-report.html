@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>تقرير طبي - وحدة غسيل الكلى</title>
+    <link rel="stylesheet" href="css/style.css">
+    
+    <style>
+        /* ========================================= */
+        /* || تنسيقات عامة للتقرير وعناصر الطباعة || */
+        /* ========================================= */
+        body {
+            font-family: 'Tajawal', sans-serif;
+            margin: 0;
+            padding: 10mm; /* Adjusted padding for better fit on A4 */
+            font-size: 10pt; /* Base font size, slightly smaller for dense content */
+            color: #000; /* Black text for print clarity */
+            background-color: #f8f8f8; /* Light background for screen view */
+        }
+
+        .report-container {
+            width: 100%;
+            max-width: 210mm; /* A4 width */
+            margin: 0 auto;
+            background-color: #fff;
+            border: 1px solid #ccc; /* Border for screen view */
+            box-shadow: 0 0 10px rgba(0,0,0,0.1); /* Shadow for screen view */
+            box-sizing: border-box; /* Include padding and border in the element's total width and height */
+            padding: 15mm; /* Internal padding for content */
+        }
+
+        /* --- Report Header --- */
+        .report-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start; /* Align items to the top */
+            margin-bottom: 10mm; /* Reduced margin */
+            padding-bottom: 5mm; /* Padding for the bottom border */
+            border-bottom: 1px solid #ccc; /* Stronger border for print */
+        }
+
+        .report-header .col {
+            flex-basis: 50%; /* Each column takes roughly a third */
+            text-align: center; /* Default center alignment */
+        }
+
+        .report-header .col.right-align {
+            text-align: right;
+        }
+
+        .report-header .col.left-align {
+            text-align: left;
+        }
+
+        .report-header .col.logo-col {
+            flex-basis: auto; /* Adjust based on content */
+        }
+
+        .report-header h1 {
+            font-size: 11pt; /* Adjusted font size for headings */
+            margin: 0 0 2px 0; /* Reduced margin */
+            color: #000;
+        }
+        .report-header p {
+            margin: 0; /* No margin between paragraphs */
+            font-size: 8pt; /* Smaller font for sub-text */
+            color: #555;
+        }
+
+        .report-header .logo {
+            max-width: 25mm; /* Adjusted size based on common logo sizes in reports */
+            height: auto;
+            display: block; /* Ensures no extra space below image */
+            margin-bottom: 5px; /* Space below logo */
+        }
+        
+        /* Specific styles for the logo's column to align it with the text */
+        .report-header .right-block {
+            display: flex;
+            align-items: center; /* Align logo and text vertically */
+            gap: 10px; /* Space between logo and text */
+        }
+        .report-header .right-block .text-content {
+            text-align: right; /* Ensure text is right-aligned */
+        }
+
+
+        .report-title {
+            text-align: center;
+            font-size: 14pt; /* Adjusted font size */
+            font-weight: 700;
+            margin-bottom: 8mm; /* Reduced margin */
+            color: #000;
+            border-bottom: 2px solid #999; /* Darker, clearer border */
+            padding-bottom: 3mm; /* Reduced padding */
+        }
+
+        /* --- Patient Info Section --- */
+        .patient-info-section {
+            /* border: 1px solid #ddd; removed border for print conformity */
+            padding: 5mm 0; /* Adjusted padding */
+            margin-bottom: 8mm; /* Reduced margin */
+            font-size: 10pt;
+            line-height: 1.9; /* Adjusted line height */
+        }
+        .patient-info-section p {
+            margin: 2px 0; /* Reduced margin */
+        }
+        .patient-info-section strong {
+            color: #000;
+            font-weight: 700;
+        }
+        .patient-info-section .authority-note {
+            font-size: 7pt; /* Smaller font for this specific note */
+            color: #555;
+            margin-top: 3mm;
+            text-align: right; /* As seen in the image */
+        }
+
+        /* --- Lab Results Section --- */
+        .lab-results-section h3 {
+            font-size: 11pt;
+            margin-bottom: 5mm;
+            border-bottom: 1px solid #ccc;
+            padding-bottom: 2mm;
+            text-align: right; /* As in the image */
+        }
+        .lab-results-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr; /* Two columns for lab results */
+            gap: 3mm 5mm; /* Row and column gap */
+            font-size: 10pt;
+            margin-bottom: 5mm;
+        }
+        .lab-results-grid .result-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            padding: 1px 0;
+        }
+        .lab-results-grid .result-item span:first-child {
+            font-weight: bold;
+            color: #333;
+            flex-basis: 60%; /* Give more space to the label */
+            text-align: right;
+            padding-right: 5px;
+        }
+        .lab-results-grid .result-item span:last-child {
+            color: #000;
+            flex-basis: 40%; /* Space for value and unit */
+            text-align: left;
+        }
+
+        /* --- Additional Info and Diagnosis --- */
+        .additional-info-section {
+            font-size: 10pt;
+            margin-bottom: 8mm;
+        }
+        .additional-info-section p {
+            margin: 2px 0;
+        }
+        .additional-info-section strong {
+            color: #000;
+            font-weight: 700;
+        }
+
+        /* --- Footer Signatures --- */
+        .report-footer {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 15mm; /* Adjusted margin */
+            font-size: 12pt; /* Adjusted font size */
+        }
+        
+        .report-footer div {
+            flex: 1;
+            text-align: center;
+            padding-top: 10mm; /* Reduced padding */
+            border-top: 1px dashed #888; /* Darker dashed line */
+        }
+        .report-footer div:not(:last-child) {
+            margin-left: 10mm; /* Adjusted spacing between signatures */
+        }
+        /* Specific order for signatures as per image */
+        .report-footer .signature-right { order: 1; } /* المختص */
+        .report-footer .signature-center { order: 2; } /* رئيس الوحدة */
+        .report-footer .signature-left { order: 3; } /* مدير عام المستشفى */
+
+
+        /* ========================================= */
+        /* || تنسيقات خاصة بالطباعة (Print Styles) || */
+        /* ========================================= */
+        @media print {
+            body {
+                margin: 0;
+                padding: 0;
+                font-size: 9pt; /* Base font size for print */
+                -webkit-print-color-adjust: exact; /* لضمان طباعة الألوان والخلفيات */
+                print-color-adjust: exact;
+                background-color: #fff; /* خلفية بيضاء عند الطباعة */
+            }
+            .report-container {
+                border: none;
+                box-shadow: none;
+                width: 210mm; /* A4 width */
+                min-height: 297mm; /* A4 height */
+                margin: 0;
+                padding: 10mm; /* Tighter padding for print */
+                page-break-after: always; /* لضمان فصل الصفحات إذا كان هناك أكثر من تقرير */
+            }
+            .report-header {
+                margin-bottom: 8mm; /* Tighter margin */
+                border-bottom: 1px solid #999; /* Ensure border prints well */
+                padding-bottom: 4mm;
+            }
+            .report-header h1 { font-size: 10.5pt; }
+            .report-header p { font-size: 7.5pt; }
+
+            .report-title {
+                margin-bottom: 6mm;
+                border-bottom: 2px solid #777; /* Darker border for print */
+                padding-bottom: 2.5mm;
+            }
+            .patient-info-section {
+                margin-bottom: 6mm;
+                padding: 4mm 0;
+                font-size: 9.5pt;
+                line-height: 2.5;
+            }
+            .patient-info-section p { margin: 1.5px 0; }
+            .patient-info-section .authority-note { font-size: 6.5pt; margin-top: 2mm;}
+
+            .lab-results-section { margin-bottom: 6mm; }
+            .lab-results-section h3 { font-size: 10.5pt; margin-bottom: 4mm; padding-bottom: 1.5mm; }
+            .lab-results-grid {
+                gap: 2mm 4mm;
+                font-size: 9.5pt;
+            }
+
+            .additional-info-section {
+                margin-bottom: 6mm;
+                font-size: 9.5pt;
+                line-height: 1.3;
+            }
+
+            .report-footer {
+                margin-top: 12mm;
+                font-size: 9pt;
+            }
+            .report-footer div {
+                border-top: 1px dashed #777;
+                padding-top: 8mm;
+            }
+            .report-footer div:not(:last-child) {
+                margin-left: 8mm; /* Adjust spacing */
+            }
+
+            @page {
+                size: A4 portrait;
+                margin: 4mm; /* Tighter margins for print */
+            }
+
+    </style>
+</head>
+<body>
+    <div class="report-container">
+        <div class="report-header">
+            <div class="col right-align">
+                <div class="right-block">
+                    <img src="images/logo.png" alt="شعار الهيئة" class="logo">
+                    <div class="text-content">
+                        <h1>الهيئة العامة للرعاية الصحية</h1>
+                        <p>فرع الأقصر</p>
+						<p> مستشفى طيبة التخصصى</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col left-align" style="padding-top: 5mm;">
+                <h1>General Authority for Healthcare</h1>
+                <p>Luxor Branch</p>
+				<p>Tiba Specialized Hospital</p>
+            </div>
+        </div>
+        <h2 class="report-title"><strong>تقـــريـــر طبــــى</strong></h2>
+
+        <div class="patient-info-section">
+            <p>اسم المريض : <strong id="patient-name-display">___________________</strong>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;الرقم القومى  : <strong id="patient-nationalID">___________________</strong></p>
+			
+			
+			<p>الرقم الطبى : <strong id="patient-medical-id-display">___________________</strong>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;التاريخ  :<strong <span id="report-date"></span></strong></p>
+		    <p><strong>بتوقيع الكشف الطبي على المذكور تبين أنه يعاني من فشل كلوي مزمن</strong></p>
+          
+        </div>
+
+        <div class="lab-results-section">
+            <h3>نتائج الفحص المعملي له:</h3>
+            <div class="lab-results-grid">
+                <div class="result-item"><span>البولينا BL. Urea :</span><span id="result-urea"></span></div>
+                <div class="result-item"><span>s.creatinine :</span><span id="result-creatinine"></span></div>
+            </div>
+        </div>
+
+        <div class="lab-results-section">
+            <h3>نتائج الفيروسات الدموية:</h3>
+            <div class="lab-results-grid">
+                <div class="result-item"><span>: الالتهاب الكبدي بي HBsAg</span><span id="result-hbsag"></span></div>
+                <div class="result-item"><span>: الالتهاب الكبدي سي HCV Ab</span><span id="result-hcvab"></span></div>
+                <div class="result-item"><span>: الايدز HIV Ab</span><span id="result-hivab"></span></div>
+            </div>
+        </div>
+
+        <div class="additional-info-section">
+            
+            <p><strong>ويحتاج لإجراء جلسات غسيل كلوي (استصفاء دموي) </strong></p>
+            
+        </div>
+
+        <div class="report-footer">
+            <div class="signature-right">
+                <p>ادارى الوحدة</p>
+                
+            </div>
+            <div class="signature-center">
+                <p>الطبيب المعالج</p>
+               
+            </div>
+            <div class="signature-left">
+                <p>مدير عام المستشفى</p>
+               
+            </div>
+        </div>
+    </div>
+
+<script>
+    // دالة مساعدة لتنسيق التاريخ
+    function formatDate(dateString) {
+        if (!dateString) return '___________';
+        try {
+            const date = new Date(dateString);
+            if (isNaN(date.getTime())) return '___________'; // Invalid date
+            return date.toLocaleDateString('ar-EG', { year: 'numeric', month: '2-digit', day: '2-digit' });
+        } catch (e) {
+            return '___________';
+        }
+    }
+	
+	        function getArabicDate() {
+            const options = {
+                year: 'numeric',
+                month: 'numeric',
+                day: 'numeric',
+                
+            };
+            return new Date().toLocaleDateString('ar-EG', options);
+        }
+
+    // دالة لجلب البيانات وتعبئة التقرير
+    async function loadReportData() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const patientId = urlParams.get('id');
+
+        if (!patientId) {
+            console.error("❌ خطأ: معرف المريض غير موجود في الرابط.");
+            document.body.innerHTML = '<p style="color: red; text-align: center; margin-top: 50px;">خطأ: لم يتم تحديد المريض لإنشاء التقرير.</p>';
+            return;
+        }
+
+        try {
+            let patient = null;
+            // محاولة جلب بيانات المريض من جدول المرضى النشطين أولاً
+            let patientRes = await fetch(`/api/patients/${patientId}`);
+            if (patientRes.ok) {
+                patient = await patientRes.json();
+            } else {
+                // إذا لم يتم العثور عليه في المرضى النشطين، حاول البحث في أرشيف المرضى
+                patientRes = await fetch(`/api/archive/patients?search=${patientId}`); 
+                if (patientRes.ok) {
+                    const archiveResult = await patientRes.json();
+                    patient = archiveResult.data.find(p => p.id == patientId);
+                }
+            }
+
+            if (!patient) {
+                throw new Error('المريض غير موجود لا في القائمة النشطة ولا في الأرشيف.');
+            }
+
+            // تعبئة بيانات المريض في التقرير
+            document.getElementById('patient-name-display').textContent = patient.name || 'غير معروف';
+			document.getElementById('patient-medical-id-display').textContent = patient.medical_id || 'غير معروف';
+			document.getElementById('patient-nationalID').textContent = patient.national_id || 'غير معروف';
+			
+            // يمكنك إضافة المزيد من بيانات المريض هنا إذا أردت إظهارها في الرأس (مثل الرقم الطبي، تاريخ الميلاد، الجنس)
+
+
+            // --- جلب أحدث شهر له نتائج تحاليل لهذا المريض ---
+            const allPatientLabResultsRes = await fetch(`/api/lab/results/patient/${patientId}`);
+            if (!allPatientLabResultsRes.ok) throw new Error('فشل جلب جميع نتائج تحاليل المريض.');
+            const allPatientLabResults = await allPatientLabResultsRes.json();
+
+            let latestMonth = null;
+            if (allPatientLabResults.length > 0) {
+                // فرز النتائج حسب التاريخ للحصول على أحدث شهر
+                allPatientLabResults.sort((a, b) => new Date(b.result_date) - new Date(a.result_date));
+                latestMonth = allPatientLabResults[0].result_date.substring(0, 7); // YYYY-MM
+            }
+
+            let labResultsForLatestMonth = [];
+            if (latestMonth) {
+                // جلب نتائج التحاليل للشهر الأحدث فقط
+                const monthlyLabResultsRes = await fetch(`/api/lab/results/patient/${patientId}?month=${latestMonth}`);
+                if (!monthlyLabResultsRes.ok) throw new Error(`فشل جلب نتائج التحاليل لشهر ${latestMonth}.`);
+                labResultsForLatestMonth = await monthlyLabResultsRes.json();
+            }
+            
+            // تحويل مصفوفة النتائج إلى كائن لسهولة الوصول إليها باسم التحليل
+            const resultsMap = labResultsForLatestMonth.reduce((acc, res) => {
+                acc[res.test_name] = res;
+                return acc;
+            }, {});
+
+            // تعبئة نتائج التحاليل
+            document.getElementById('result-urea').textContent = resultsMap['Urea - Serum'] ? `${resultsMap['Urea - Serum'].result_value} ${resultsMap['Urea - Serum'].unit || ''}` : '___________';
+            document.getElementById('result-creatinine').textContent = resultsMap['Creatinine - Serum'] ? `${resultsMap['Creatinine - Serum'].result_value} ${resultsMap['Creatinine - Serum'].unit || ''}` : '___________';
+            document.getElementById('result-hbsag').textContent = resultsMap['HBsAg'] ? `${resultsMap['HBsAg'].result_value} ${resultsMap['HBsAg'].unit || ''}` : '___________';
+            document.getElementById('result-hcvab').textContent = resultsMap['HCV Ab'] ? `${resultsMap['HCV Ab'].result_value} ${resultsMap['HCV Ab'].unit || ''}` : '___________';
+            document.getElementById('result-hivab').textContent = resultsMap['HIV Ab'] ? `${resultsMap['HIV Ab'].result_value} ${resultsMap['HIV Ab'].unit || ''}` : '___________';
+			document.getElementById('report-date').textContent = getArabicDate();
+
+            // تاريخ الكشف (يمكن افتراضه تاريخ أحدث تحليل أو تاريخ اليوم)
+            //document.getElementById('examination-date').textContent = formatDate(latestMonth ? latestMonth + '-01' : new Date().toISOString().split('T')[0]);
+
+            // تشغيل نافذة الطباعة بعد تحميل البيانات
+            window.print();
+
+        } catch (error) {
+            console.error('❌ خطأ في إنشاء التقرير:', error);
+            document.body.innerHTML = `<p style="color: red; text-align: center; margin-top: 50px;">حدث خطأ أثناء تحميل التقرير: ${error.message}</p>`;
+        }
+    }
+
+    // تشغيل الدالة عند تحميل الصفحة
+    document.addEventListener('DOMContentLoaded', loadReportData);
+</script>
+</body>
+</html>

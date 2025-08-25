@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>سجل متابعة محطة المياه</title>
+    <script src="vendor/feather.min.js"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="/js/auth.js"></script>
+    <script src="/js/main.js"></script>
+    <style>
+        .widget { background-color: var(--card-bg); border-radius: var(--border-radius-medium); padding: 25px 30px; box-shadow: var(--shadow-light); }
+        .widget-header { display: flex; align-items: center; gap: 12px; margin-bottom: 25px; padding-bottom: 15px; border-bottom: 1px solid var(--border-color); }
+        .widget-header h3 { margin: 0; font-size: 20px; color: var(--primary-color); }
+        
+        /* ======================================================== */
+        /* ||   *** START: التنسيقات الجديدة للنموذج الجدولي *** || */
+        /* ======================================================== */
+        .form-table {
+            width: 100%;
+            border-collapse: collapse;
+            border: 1px solid var(--border-color);
+        }
+        .form-table th {
+            background-color: var(--primary-light);
+            color: var(--primary-color);
+            padding: 12px 15px;
+            font-size: 16px;
+            text-align: right;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .form-table td {
+            padding: 10px;
+            border: 1px solid var(--border-color);
+        }
+        .form-table td:first-child {
+            font-weight: 500;
+            background-color: #f8f9fa;
+            width: 30%; /* تحديد عرض عمود العناوين */
+        }
+        .form-table input, .form-table textarea {
+            width: 100%;
+            padding: 10px 12px;
+            font-size: 15px;
+            box-sizing: border-box;
+            border: 1px solid #ced4da;
+            border-radius: var(--border-radius-small, 6px);
+            background-color: #fff;
+            transition: border-color 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+        .form-table input:focus, .form-table textarea:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.2);
+        }
+        /* ======================================================== */
+        /* ||    *** END: التنسيقات الجديدة للنموذج الجدولي *** || */
+        /* ======================================================== */
+        
+        .history-controls { display: flex; gap: 15px; align-items: center; margin-bottom: 20px; flex-wrap: wrap; }
+        .data-table tbody tr:nth-child(even) { background-color: #f8f9fa; }
+        .data-table tbody tr:hover { background-color: #e9ecef; }
+        .tabs-container { display: flex; border-bottom: 2px solid var(--border-color); margin-bottom: 25px; }
+        .tab-button { padding: 10px 20px; cursor: pointer; border: none; background-color: transparent; font-size: 16px; font-weight: 600; color: var(--text-muted); border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all 0.2s ease-in-out; display: flex; align-items: center; gap: 8px; }
+        .tab-button:hover { color: var(--primary-color); }
+        .tab-button.active { color: var(--primary-color); border-bottom-color: var(--primary-color); }
+        .tab-content { display: none; animation: fadeIn 0.5s; }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+		/* ======================================================== */
+        /* ||   *** START: تنسيقات جدول عرض البيانات المحسنة *** || */
+        /* ======================================================== */
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+            border: 1px solid #dee2e6;
+            border-radius: var(--border-radius-small);
+            overflow: hidden; /* لضمان تطبيق حواف دائرية على الجدول */
+        }
+        .data-table thead th {
+            background-color: #f8f9fa;
+            padding: 12px 15px;
+            font-weight: 600;
+            color: var(--text-color);
+            text-align: right;
+            border-bottom: 2px solid #dee2e6;
+            white-space: nowrap;
+        }
+        .data-table tbody td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #e9ecef;
+            color: #495057;
+            white-space: nowrap;
+        }
+        .data-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+        .data-table tbody tr:nth-child(even) {
+            background-color: transparent; /* إلغاء التلوين القديم إذا وجد */
+        }
+        .data-table tbody tr:hover {
+            background-color: #f1f3f5; /* لون خفيف عند مرور الماوس */
+        }
+        /* ======================================================== */
+        /* ||    *** END: تنسيقات جدول عرض البيانات المحسنة *** || */
+        /* ======================================================== */
+    </style>
+</head>
+<body>
+    <header class="main-header" id="header-placeholder"></header>
+    <main class="main-content">
+        <div class="container">
+            <div class="page-header">
+                <h1>سجل متابعة محطة المياه</h1>
+            </div>
+
+            <div class="tabs-container">
+                <button class="tab-button" onclick="switchTab(event, 'newLogTab')">
+                    <i data-feather="edit-3"></i><span>تسجيل قراءة</span>
+                </button>
+                <button class="tab-button active" onclick="switchTab(event, 'historyTab')">
+                    <i data-feather="list"></i><span>السجل التاريخي</span>
+                </button>
+            </div>
+
+            <div id="newLogTab" class="tab-content">
+                <div class="widget">
+                     <div class="widget-header">
+                        <i data-feather="edit-3"></i>
+                        <h3>تسجيل قراءة جديدة</h3>
+                    </div>
+                    <form id="waterLogForm">
+                        <table class="form-table">
+                            <thead>
+                                <tr>
+                                    <th colspan="2">البيانات الأساسية</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><label for="log_date">تاريخ ووقت القراءة*</label></td>
+                                    <td><input type="datetime-local" id="log_date" required></td>
+                                </tr>
+                                <tr>
+                                    <td><label for="technician_name">اسم الفني*</label></td>
+                                    <td><input type="text" id="technician_name" required></td>
+                                </tr>
+                            </tbody>
+                            <thead>
+                                <tr>
+                                    <th colspan="2">قراءات الكلور</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><label for="chlorine_level_before">قبل الفلتر (ppm)</label></td>
+                                    <td><input type="number" step="0.01" id="chlorine_level_before"></td>
+                                </tr>
+                                <tr>
+                                    <td><label for="chlorine_level_after">بعد الفلتر (ppm)</label></td>
+                                    <td><input type="number" step="0.01" id="chlorine_level_after"></td>
+                                </tr>
+                            </tbody>
+                             <thead>
+                                <tr>
+                                    <th colspan="2">قراءات عامة</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><label for="water_hardness">عسر المياه (ppm)</label></td>
+                                    <td><input type="number" step="0.01" id="water_hardness"></td>
+                                </tr>
+                                <tr>
+                                    <td><label for="ph_level">درجة الحموضة (pH)</label></td>
+                                    <td><input type="number" step="0.1" id="ph_level"></td>
+                                </tr>
+                                <tr>
+                                    <td><label for="conductivity">التوصيلية (µS/cm)</label></td>
+                                    <td><input type="number" step="0.1" id="conductivity"></td>
+                                </tr>
+                            </tbody>
+                             <thead>
+                                <tr>
+                                    <th colspan="2">قراءات جهاز RO</th>
+                                </tr>
+                            </thead>
+                             <tbody>
+                                <tr>
+                                    <td><label for="ro_inlet_pressure">ضغط الدخول (Bar)</label></td>
+                                    <td><input type="number" step="0.1" id="ro_inlet_pressure"></td>
+                                </tr>
+                                <tr>
+                                    <td><label for="ro_outlet_pressure">ضغط الخروج (Bar)</label></td>
+                                    <td><input type="number" step="0.1" id="ro_outlet_pressure"></td>
+                                </tr>
+                                <tr>
+                                    <td><label for="ro_reject_pressure">ضغط الراجع (Bar)</label></td>
+                                    <td><input type="number" step="0.1" id="ro_reject_pressure"></td>
+                                </tr>
+                                 <tr>
+                                    <td><label for="notes">ملاحظات</label></td>
+                                    <td><textarea id="notes" rows="3"></textarea></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 25px; padding: 12px;">
+                            <i data-feather="save"></i> حفظ القراءة
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <div id="historyTab" class="tab-content active">
+                <div class="widget">
+                     <div class="widget-header">
+                        <i data-feather="list"></i>
+                        <h3>السجل التاريخي للقراءات</h3>
+                    </div>
+                    <div class="history-controls">
+                        <label for="startDate">من:</label><input type="date" id="startDate" class="form-control">
+                        <label for="endDate">إلى:</label><input type="date" id="endDate" class="form-control">
+                        <button id="filterBtn" class="btn btn-secondary btn-sm">فلترة</button>
+                    </div>
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>تاريخ التسجيل</th><th>الفني</th><th>الكلور (قبل/بعد)</th><th>عسر المياه</th>
+                                    <th>pH</th><th>ضغط RO (دخول/خروج)</th><th>التوصيلية</th><th>ملاحظات</th>
+                                </tr>
+                            </thead>
+                            <tbody id="logHistoryBody"></tbody>
+                        </table>
+                    </div>
+                    <div class="pagination" id="pagination-controls"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+    <footer class="main-footer" id="footer-placeholder"></footer>
+    <div id="toast" class="toast"></div>
+
+<script>
+    checkAuth();
+
+    let currentPage = 1;
+
+    function switchTab(event, tabName) {
+        document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+        document.querySelectorAll('.tab-button').forEach(button => button.classList.remove('active'));
+        document.getElementById(tabName).classList.add('active');
+        event.currentTarget.classList.add('active');
+        feather.replace();
+    }
+
+    async function loadLogHistory() {
+        const startDate = document.getElementById('startDate').value;
+        const endDate = document.getElementById('endDate').value;
+        try {
+            const res = await fetchWithAuth(`/api/water-log?page=${currentPage}&limit=15&startDate=${startDate}&endDate=${endDate}`);
+            if(!res.ok) throw new Error("فشل تحميل السجل");
+            const result = await res.json();
+            const { data, total, totalPages } = result;
+            const tbody = document.getElementById('logHistoryBody');
+            tbody.innerHTML = '';
+            if (data.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; padding: 20px;">لا توجد سجلات تطابق البحث.</td></tr>`;
+                updatePagination(0, 1);
+                return;
+            }
+            data.forEach(log => {
+                const row = document.createElement('tr');
+                const logDate = new Date(log.log_date).toLocaleString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+                row.innerHTML = `
+                    <td>${logDate}</td>
+                    <td>${log.technician_name}</td>
+                    <td>${log.chlorine_level_before !== null ? log.chlorine_level_before : '-'} / ${log.chlorine_level_after !== null ? log.chlorine_level_after : '-'}</td>
+                    <td>${log.water_hardness !== null ? log.water_hardness : '-'}</td>
+                    <td>${log.ph_level !== null ? log.ph_level : '-'}</td>
+                    <td>${log.ro_inlet_pressure !== null ? log.ro_inlet_pressure : '-'} / ${log.ro_outlet_pressure !== null ? log.ro_outlet_pressure : '-'}</td>
+                    <td>${log.conductivity !== null ? log.conductivity : '-'}</td>
+                    <td>${log.notes || '-'}</td>
+                `;
+                tbody.appendChild(row);
+            });
+            updatePagination(totalPages, currentPage);
+        } catch (err) {
+            showToast(err.message, true);
+        }
+    }
+
+    async function handleLogSubmit(e) {
+        e.preventDefault();
+        const data = {
+            log_date: document.getElementById('log_date').value,
+            technician_name: document.getElementById('technician_name').value,
+            chlorine_level_before: document.getElementById('chlorine_level_before').value || null,
+            chlorine_level_after: document.getElementById('chlorine_level_after').value || null,
+            water_hardness: document.getElementById('water_hardness').value || null,
+            ph_level: document.getElementById('ph_level').value || null,
+            ro_inlet_pressure: document.getElementById('ro_inlet_pressure').value || null,
+            ro_outlet_pressure: document.getElementById('ro_outlet_pressure').value || null,
+            ro_reject_pressure: document.getElementById('ro_reject_pressure').value || null,
+            conductivity: document.getElementById('conductivity').value || null,
+            notes: document.getElementById('notes').value
+        };
+        if (!data.log_date || !data.technician_name) {
+            showToast('الرجاء إدخال التاريخ واسم الفني.', true);
+            return;
+        }
+        try {
+            const res = await fetchWithAuth('/api/water-log', { method: 'POST', body: JSON.stringify(data) });
+            const result = await res.json();
+            if(!res.ok) throw new Error(result.error || "فشل حفظ السجل");
+            showToast(result.message);
+            document.getElementById('waterLogForm').reset();
+            setInitialDateTime();
+            currentPage = 1; // الانتقال للصفحة الأولى من السجل بعد الإضافة
+            loadLogHistory();
+        } catch(err) {
+            showToast(err.message, true);
+        }
+    }
+    
+    function updatePagination(totalPages, page) {
+        const controls = document.getElementById('pagination-controls');
+        if (!controls) return;
+        controls.innerHTML = `
+            <button onclick="changePage(${page - 1})" ${page <= 1 ? 'disabled' : ''}>السابق</button>
+            <span>صفحة ${page} من ${totalPages || 1}</span>
+            <button onclick="changePage(${page + 1})" ${page >= totalPages ? 'disabled' : ''}>التالي</button>
+        `;
+    }
+    function changePage(newPage) { currentPage = newPage; loadLogHistory(); }
+
+    function setInitialDateTime() {
+        const now = new Date();
+        now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+        document.getElementById('log_date').value = now.toISOString().slice(0,16);
+    }
+    
+    document.addEventListener('DOMContentLoaded', () => {
+        loadLayout().then(() => {
+            const currentUser = getUserFromToken();
+            if (currentUser) {
+                document.getElementById('technician_name').value = currentUser.full_name;
+            }
+            setInitialDateTime();
+            loadLogHistory();
+            document.getElementById('waterLogForm').addEventListener('submit', handleLogSubmit);
+            document.getElementById('filterBtn').addEventListener('click', () => {
+                currentPage = 1;
+                loadLogHistory();
+            });
+        });
+    });
+</script>
+</body>
+</html>

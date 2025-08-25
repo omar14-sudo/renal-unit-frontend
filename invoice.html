@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>فاتورة</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="vendor/feather.min.js"></script>
+    <style>
+        body {
+            background-color: #f0f2f5;
+            font-family: 'Tajawal', sans-serif;
+            -webkit-print-color-adjust: exact !important;
+            color-adjust: exact !important;
+        }
+        .no-print {
+            padding: 20px;
+            text-align: center;
+            background-color: #34495e;
+            color: white;
+        }
+        .invoice-box {
+            width: 210mm;
+            min-height: 297mm;
+            padding: 1.5cm;
+            margin: 20px auto;
+            border: 1px solid #eee;
+            background: white;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.15);
+            box-sizing: border-box;
+        }
+        /* --- START: Updated Header Styles --- */
+        .invoice-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #000;
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+        }
+        .header-right {
+            text-align: right;
+        }
+        .header-center {
+            text-align: center;
+            flex-grow: 1;
+        }
+        .header-left {
+            text-align: left;
+        }
+        .header-right h3 { margin: 0; font-size: 18px; }
+        .header-right h4 { margin: 5px 0; font-size: 16px; font-weight: normal; }
+        .header-center h2 { font-size: 28px; margin: 0; font-weight: bold; }
+        .header-left img { max-width: 80px; }
+        .invoice-details { text-align: right; font-size: 14px; margin-top: 20px; border-bottom: 1px solid #eee; padding-bottom: 15px;}
+        /* --- END: Updated Header Styles --- */
+        
+        .patient-details {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .items-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 30px;
+        }
+        .items-table thead th {
+            background-color: #f2f2f2 !important;
+            border: 1px solid #000;
+            padding: 8px;
+        }
+        .items-table tbody td {
+            border: 1px solid #000;
+            padding: 8px;
+            text-align: center;
+        }
+        .items-table tbody td:nth-child(2) { text-align: right; } /* البيان */
+        .summary-section {
+            margin-top: 30px;
+            width: 50%;
+            margin-right: auto;
+        }
+        .summary-table { width: 100%; }
+        .summary-table td { padding: 8px; border: 1px solid #000; }
+        .summary-table td:first-child { font-weight: bold; background-color: #f2f2f2 !important; }
+        .signature-section {
+            margin-top: 60px;
+            display: flex;
+            justify-content: space-around;
+            text-align: center;
+        }
+
+        @media print {
+            body { background: white; margin: 0; padding: 0; }
+            .no-print { display: none; }
+            .invoice-box { margin: 0; border: none; box-shadow: none; width: 100%; min-height: initial; }
+        }
+    </style>
+</head>
+<body>
+    <div class="no-print">
+        <button onclick="window.print()" class="btn btn-primary"><i data-feather="printer"></i> طباعة الفاتورة</button>
+    </div>
+
+    <div class="invoice-box" id="invoice-content">
+        <p style="text-align:center;">جاري تحميل بيانات الفاتورة...</p>
+    </div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const params = new URLSearchParams(window.location.search);
+        const patientId = params.get('id');
+        const month = params.get('month');
+
+        if (patientId && month) {
+            loadInvoiceData(patientId, month);
+        } else {
+            document.getElementById('invoice-content').innerHTML = '<p style="color:red; text-align:center;">خطأ: لم يتم تحديد المريض أو الشهر.</p>';
+        }
+        
+        if (typeof feather !== 'undefined') {
+            feather.replace();
+        }
+    });
+
+    async function loadInvoiceData(patientId, month) {
+        const container = document.getElementById('invoice-content');
+        try {
+            const res = await fetch(`/api/billing/invoice?patientId=${patientId}&month=${month}`);
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error);
+
+            renderInvoice(container, data);
+        } catch (err) {
+            container.innerHTML = `<p style="color:red; text-align:center;">فشل تحميل بيانات الفاتورة: ${err.message}</p>`;
+        }
+    }
+
+    function renderInvoice(container, data) {
+        // تم إضافة first_session_date و last_session_date هنا
+        const { patient, billingMonth, prices, session_count, total_bags, total_sessions_price, total_blood_price, grand_total, first_session_date, last_session_date } = data;
+        
+        // --- التعديل هنا: بناء نص فترة المطالبة ---
+        let claimPeriodText = new Date().toLocaleDateString('ar-EG-u-nu-latn'); // قيمة افتراضية
+        if (first_session_date && last_session_date) {
+            const firstDate = new Date(first_session_date).toLocaleDateString('ar-EG-u-nu-latn');
+            const lastDate = new Date(last_session_date).toLocaleDateString('ar-EG-u-nu-latn');
+            claimPeriodText = `من ${firstDate} إلى ${lastDate}`;
+        }
+        
+        container.innerHTML = `
+            <header class="invoice-header">
+                <div class="header-right">
+                    <h3>الهيئة العامة للرعاية الصحية</h3>
+                    <h4>فرع الأقصر</h4>
+                </div>
+
+                <div class="header-left">
+                    <img src="images/logo.png" alt="شعار الهيئة">
+                </div>
+            </header>
+            
+            <section class="invoice-details">
+			                <div class="header-center">
+                    <h2>فاتورة</h2>
+                </div>
+               
+               
+            </section>
+
+            <section class="patient-details">
+                <div><strong>اسم المريض:</strong> ${patient.name}</div>
+				<div><strong>فترة المطالبة:</strong> ${claimPeriodText}</div>
+                <div><strong>الرقم الطبي:</strong> ${patient.medical_id}</div>
+                <div><strong>الرقم القومي:</strong> ${patient.national_id || 'غير مسجل'}</div>
+                
+            </section>
+
+            <table class="items-table">
+                <thead>
+                    <tr>
+                        <th>م</th>
+                        <th>البيان</th>
+                        <th>الكمية</th>
+                        <th>سعر الوحدة</th>
+                        <th>الإجمالي</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>1</td>
+                        <td>جلسة غسيل كلوي</td>
+                        <td>${session_count}</td>
+                        <td>${prices.price_per_session.toFixed(2)}</td>
+                        <td>${total_sessions_price.toFixed(2)}</td>
+                    </tr>
+                    <tr>
+                        <td>2</td>
+                        <td>كيس دم</td>
+                        <td>${total_bags || 0}</td>
+                        <td>${prices.price_per_blood_bag.toFixed(2)}</td>
+                        <td>${total_blood_price.toFixed(2)}</td>
+                    </tr>
+                    <tr>
+                        <td>3</td>
+                        <td>أدوية أخرى</td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>0</td>
+                    </tr>
+                </tbody>
+            </table>
+            
+            <section class="summary-section">
+                <table class="summary-table">
+                    <tbody>
+                        <tr><td>الإجمالي</td><td>${grand_total.toFixed(2)} جنيه</td></tr>
+                        <tr><td>نسبة المساهمة(0%)</td><td>0.00 جنيه</td></tr>
+                        <tr><td>صافي المطالبة</td><td>${grand_total.toFixed(2)} جنيه</td></tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <section class="signature-section">
+                <div><p><strong>المختص</strong></p><p>..................</p></div>
+                <div><p><strong>حسابات المرضى</strong></p><p>..................</p></div>
+				<div><p><strong>مسئول حسابات المرضى </strong></p><p>..................</p></div>
+                <div><p><strong>مدير المستشفى </strong></p><p>..................</p></div>
+            </section>
+        `;
+    }
+</script>
+
+</body>
+</html>
